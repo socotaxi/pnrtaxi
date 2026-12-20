@@ -4,17 +4,23 @@
 // ============================================================
 
 // ── Supabase init ─────────────────────────────────────────────
-const SUPABASE_URL      = 'https://rrisnxbuuoqfdewoqcfp.supabase.co';
-const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InJyaXNueGJ1dW9xZmRld29xY2ZwIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzQ2NDAxMjQsImV4cCI6MjA5MDIxNjEyNH0.3p4HkWf_mSPBDS32Yh1VOk6hSjFLAG2lqQg9oXO4_XY';
-
+const SUPABASE_URL      = 'https://izpqlngempkinlrzxclc.supabase.co';
+const SUPABASE_ANON_KEY = 'sb_publishable_-iYbj9Vfvn-YbsYbe0Hi0A_BdbS4Vsp';
 const sb = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 
 // ── Compte admin ──────────────────────────────────────────────
-// ⚠️ Le numéro admin N'EST PLUS stocké ici — il est vérifié côté
-//    serveur uniquement dans la RPC verify_admin_password (rate_limit.sql).
-//    Après login réussi, le numéro tapé est stocké en sessionStorage.
+// Connexion via Supabase Auth (même compte que dans l'app).
+// Le droit admin est porté par la base (accounts.is_admin) :
+// rien n'est décidé dans le navigateur.
+// Le domaine doit rester identique à js/supabase-config.js et au SQL.
+const PHONE_EMAIL_DOMAIN = 'tel.picknride.app';
 const ADMIN_KEY = 'pnr_admin';
 
+function phoneToEmail(phone) {
+  return String(phone).replace(/\D/g, '') + '@' + PHONE_EMAIL_DOMAIN;
+}
+
+// Conservé pour compatibilité avec les appels RPC (ignoré côté serveur)
 function getAdminPhone() {
   return sessionStorage.getItem('pnr_admin_phone') || '';
 }
@@ -57,12 +63,21 @@ const PAGE_SIZE        = 5;
 
 // ── Authentification par numéro + mot de passe ────────────────
 async function checkSession() {
-  return sessionStorage.getItem(ADMIN_KEY) === 'authenticated';
+  var res = await sb.auth.getSession();
+  if (!res.data || !res.data.session) return false;
+  var adm = await sb.rpc('is_admin');
+  var ok = !adm.error && adm.data === true;
+  if (ok) sessionStorage.setItem(ADMIN_KEY, 'authenticated');
+  else sessionStorage.removeItem(ADMIN_KEY);
+  return ok;
 }
 
 async function clearSession() {
   sessionStorage.removeItem(ADMIN_KEY);
   sessionStorage.removeItem('pnr_admin_phone');
+  localStorage.removeItem('pnr_passenger');
+  localStorage.removeItem('pnr_driver');
+  await sb.auth.signOut().catch(function () {});
 }
 
 // ── Démarrage ─────────────────────────────────────────────────
@@ -103,20 +118,20 @@ function setupLogin() {
     btn.textContent = 'Connexion…';
     errorEl.textContent = '';
 
-    // verify_admin_password vérifie côté serveur que le numéro est admin
-    // et applique le rate limiting (max 5 échecs / 5 min)
-    var res = await sb.rpc('verify_admin_password', {
-      p_telephone: phone,
-      p_password:  password,
+    // Connexion Supabase Auth, puis vérification du droit admin par la base
+    var res = await sb.auth.signInWithPassword({
+      email:    phoneToEmail(phone),
+      password: password,
     });
+    var rateLimited = res.error && (res.error.status === 429
+      || (res.error.message || '').toLowerCase().includes('rate limit'));
 
-    var rateLimited = res.error && res.error.message && res.error.message.includes('RATE_LIMIT_EXCEEDED');
-
-    // Supabase peut retourner le BOOLEAN sous plusieurs formes selon la version du client
-    var isAdmin = res.data === true
-      || res.data === 'true'
-      || (Array.isArray(res.data) && res.data[0] === true)
-      || (Array.isArray(res.data) && res.data[0]?.verify_admin_password === true);
+    var isAdmin = false;
+    if (!res.error) {
+      var adm = await sb.rpc('is_admin');
+      isAdmin = !adm.error && adm.data === true;
+      if (!isAdmin) await sb.auth.signOut().catch(function () {});
+    }
 
     if (rateLimited) {
       lockUntil = Date.now() + 60 * 1000;
@@ -131,7 +146,7 @@ function setupLogin() {
         attempts  = 0;
         errorEl.textContent = 'Trop de tentatives. Attendez 60 s.';
       } else {
-        errorEl.textContent = 'Numéro ou mot de passe incorrect.';
+        errorEl.textContent = res.error ? 'Numéro ou mot de passe incorrect.' : "Ce compte n'a pas les droits administrateur.";
       }
       pwdIn.value             = '';
       pwdIn.style.borderColor = 'var(--red)';

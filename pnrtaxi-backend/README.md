@@ -1,94 +1,62 @@
-# 🗄️ Taxi Pointe-Noire — Backend
-
-Scripts de base de données pour Supabase (PostgreSQL).
-
----
+# PicknRide — Base de données (Supabase)
 
 ## Structure
 
 ```
 pnrtaxi-backend/
-├── seed.sql    ← Script SQL complet (table + sécurité + données)
-└── seed.js     ← Alternative Node.js (optionnel)
+├── migrations/
+│   └── 001_base_securisee.sql   ← base complète, à exécuter sur un projet vide
+└── archive/                     ← anciens scripts (mars-avril 2026), NE PLUS EXÉCUTER
 ```
 
----
+Chaque évolution future de la base sera un nouveau fichier numéroté
+(`002_…sql`, `003_…sql`), à exécuter dans l'ordre, une seule fois.
 
-## Initialisation de la base de données
+## Installation sur un nouveau projet Supabase
 
-### Méthode recommandée — SQL Editor (aucun prérequis)
+1. **Authentication → Sign In / Providers → Email**
+   - Email : activé
+   - **Confirm email : désactivé** (les comptes utilisent une adresse technique, aucun e-mail n'est envoyé)
+2. **SQL Editor → New query** : coller tout `migrations/001_base_securisee.sql` → **Run**.
+3. Mettre l'URL et la clé publique du projet dans :
+   - `pnrtaxi-frontend/js/supabase-config.js`
+   - `pnrtaxi-frontend/js/admin.js`
+4. Créer son compte dans l'application, puis le passer administrateur :
+   ```sql
+   UPDATE public.accounts SET is_admin = true WHERE telephone = '+242XXXXXXXXX';
+   ```
 
-1. Allez sur [supabase.com](https://supabase.com) → votre projet
-2. **SQL Editor** → **New query**
-3. Copiez tout le contenu de `seed.sql`
-4. Collez et cliquez **Run ▶️**
+## Comment fonctionnent les comptes
 
-Ce script exécute dans l'ordre :
-- Création de la table `drivers`
-- Activation de la sécurité RLS
-- Politiques de lecture/écriture
-- Activation du temps réel
-- Insertion des 6 chauffeurs de démonstration
+- Connexion par **téléphone + mot de passe**, gérée par Supabase Auth.
+- Chaque numéro reçoit une adresse technique :
+  `+242061234567` → `242061234567@tel.picknride.app`.
+  Le domaine est défini à trois endroits qui doivent rester identiques :
+  le script SQL, `supabase-config.js` et `admin.js`.
+- `accounts` relie chaque compte à son téléphone et porte le droit admin.
+- Un même numéro peut être passager **et** chauffeur (même mot de passe).
 
----
+## Qui peut faire quoi (RLS)
 
-## Structure de la table `drivers`
+| Table | Lecture | Écriture |
+|---|---|---|
+| `drivers` | tout le monde (carte) | le chauffeur lui-même : disponibilité, position, nom, photo |
+| `driver_documents` (permis) | personne via l'app (admin dans le tableau de bord Supabase) | `register_driver()` |
+| `passengers` | soi-même, l'admin, un chauffeur ayant une course avec ce passager | soi-même : nom, quartier, ville, photo |
+| `rides` | le passager et le chauffeur concernés, l'admin | passager : créer, annuler, terminer ; chauffeur : accepter, refuser, terminer |
+| `ratings` | utilisateurs connectés | uniquement l'autre partie d'une course terminée |
+| `driver_access` | le chauffeur concerné, l'admin | admin ; chauffeur via `submit_payment_request()` et `claim_free_access()` |
+| `app_config` | tout le monde | admin |
+| `audit_log` | admin | `insert_audit_log()` (admin) |
 
-| Colonne | Type | Description |
-|---------|------|-------------|
-| `id` | text | Numéro de téléphone (clé primaire) |
-| `nom` | text | Nom complet |
-| `photo` | text | URL photo |
-| `plaque` | text | Immatriculation |
-| `vehicule` | text | Marque et modèle |
-| `telephone` | text | Numéro WhatsApp |
-| `disponible` | boolean | Statut en temps réel |
-| `lat` | float8 | Latitude GPS |
-| `lng` | float8 | Longitude GPS |
-| `last_seen` | timestamptz | Dernière mise à jour GPS |
-| `created_at` | timestamptz | Date d'inscription |
+Garde-fous côté serveur :
+- un chauffeur ne peut pas se mettre « disponible » sans accès valide ;
+- le montant d'une demande de paiement doit correspondre au tarif configuré ;
+- la période gratuite est créée par le serveur (durée lue dans `app_config`).
 
----
+## Photos
 
-## Ajouter un chauffeur manuellement
-
-Via **Supabase → Table Editor → drivers → Insert row** :
-
-```
-id         : 242XXXXXXXXX
-nom        : Prénom Nom
-photo      : https://... (URL image)
-plaque     : PNR-XXXX-CG
-vehicule   : Marque Modèle Année
-telephone  : 242XXXXXXXXX
-disponible : false
-lat        : -4.XXXX
-lng        : 11.XXXX
-```
-
----
-
-## Méthode alternative — seed.js (Node.js)
-
-```bash
-npm install @supabase/supabase-js
-
-# Éditez seed.js et remplissez SUPABASE_URL + SERVICE_ROLE_KEY
-# (Settings → API → service_role — PAS l'anon key)
-
-node seed.js
-```
-
----
-
-## Activer le temps réel (si nécessaire)
-
-Si les marqueurs ne bougent pas en temps réel sur la carte :
-
-1. Supabase → **Database** → **Replication**
-2. Activez le toggle pour la table **drivers**
-
-Ou relancez cette requête SQL :
-```sql
-ALTER PUBLICATION supabase_realtime ADD TABLE public.drivers;
-```
+| Bucket | Visibilité | Contenu |
+|---|---|---|
+| `avatars` | public | `passengers/<tel>.<ext>`, `drivers/<tel>.<ext>` (chacun n'écrit que la sienne) |
+| `documents` | privé | `<tel sans +>/permis.<ext>` (chauffeur concerné et admin) |

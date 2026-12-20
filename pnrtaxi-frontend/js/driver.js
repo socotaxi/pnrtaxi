@@ -2,7 +2,7 @@
 //  driver.js — App Chauffeur Taxi Pointe-Noire (Supabase)
 // ============================================================
 
-import { supabase } from './supabase-config.js';
+import { supabase, getCurrentPhone, checkIsAdmin } from './supabase-config.js';
 import { updateRideStatus, watchIncomingRides, loadDriverRideHistory } from './rides.js';
 import { initPaymentModal, checkDriverAccess } from './payment.js';
 import { haversineDistance, formatDistance } from './haversine.js';
@@ -62,10 +62,9 @@ const gpsText         = document.getElementById('gps-text');
   const overlay = document.getElementById('loading-overlay');
 
   try {
-    const raw = localStorage.getItem('pnr_driver');
-    const session = raw ? JSON.parse(raw) : null;
-
-    if (!session?.telephone) {
+    // Session Supabase Auth
+    const phone = await getCurrentPhone();
+    if (!phone) {
       window.location.replace('driver-auth.html');
       return;
     }
@@ -73,17 +72,23 @@ const gpsText         = document.getElementById('gps-text');
     const { data, error } = await supabase
       .from('drivers')
       .select('*')
-      .eq('telephone', session.telephone)
-      .single();
+      .eq('id', phone)
+      .maybeSingle();
 
     if (error || !data) {
-      localStorage.removeItem('pnr_driver');
-      window.location.replace('driver-auth.html');
+      // Compte sans profil chauffeur → terminer l'inscription
+      window.location.replace(error ? 'driver-auth.html' : 'driver-vehicle.html');
       return;
     }
 
     currentDriver = data;
-    currentPhone  = session.telephone;
+    currentPhone  = phone;
+    // Marqueur léger (sert au bouton « Retour » de l'admin)
+    localStorage.setItem('pnr_driver', JSON.stringify({ telephone: phone, role: 'driver' }));
+
+    // Bouton Admin : confirmé par la base
+    if (await checkIsAdmin()) sessionStorage.setItem('pnr_admin', 'authenticated');
+    else sessionStorage.removeItem('pnr_admin');
     isAvailable   = data.disponible ?? false;
 
     overlay.classList.add('hidden');
@@ -91,7 +96,6 @@ const gpsText         = document.getElementById('gps-text');
     loadDashboard();
 
   } catch {
-    localStorage.removeItem('pnr_driver');
     window.location.replace('driver-auth.html');
   }
 })();
@@ -1062,16 +1066,18 @@ async function doLogout() {
     window._cleanupPayment = null;
   }
 
-  // 4. Mise à jour Supabase en arrière-plan (n'attend pas)
+  // 4. Passer hors service AVANT de fermer la session (sinon la base refuse)
   const phoneToUpdate = currentPhone;
   if (phoneToUpdate) {
-    Promise.resolve(
-      supabase.from('drivers').update({ disponible: false }).eq('id', phoneToUpdate)
-    ).catch(() => {});
+    try {
+      await supabase.from('drivers').update({ disponible: false }).eq('id', phoneToUpdate);
+    } catch (_) {}
   }
 
-  // 5. Effacer la session et rediriger vers la page d'authentification
+  // 5. Fermer la session Supabase et rediriger vers la page d'authentification
   localStorage.removeItem('pnr_driver');
+  sessionStorage.removeItem('pnr_admin');
+  await supabase.auth.signOut().catch(() => {});
   window.location.replace('driver-auth.html');
 }
 

@@ -3,7 +3,7 @@
 //  Flow téléphone : Numéro → lookup → mot de passe OU inscription
 // ============================================================
 
-import { supabase } from './supabase-config.js';
+import { supabase, phoneToEmail, getCurrentPhone, checkIsAdmin, authErrorMessage } from './supabase-config.js';
 
 const SESSION_KEY    = 'pnr_passenger';
 const SESSION_TTL_MS = 7 * 24 * 60 * 60 * 1000; // 7 jours
@@ -37,68 +37,99 @@ function recordLoginAttempt(success) {
 }
 
 // ── Session ──────────────────────────────────────────────────
+//  La vraie session est gérée par Supabase Auth (jeton dans le
+//  navigateur, renouvelé automatiquement). On garde en plus une
+//  copie du profil dans localStorage pour l'affichage.
 export function getSession() {
   try {
     const raw = localStorage.getItem(SESSION_KEY);
-    if (!raw) return null;
-    const parsed = JSON.parse(raw);
-    if (parsed.expiresAt && Date.now() > parsed.expiresAt) {
-      localStorage.removeItem(SESSION_KEY);
-      return null;
-    }
-    return parsed;
+    return raw ? JSON.parse(raw) : null;
   } catch { return null; }
 }
 
-function saveSession(telephone, prenom, nom = null, email = null, auth_provider = null, avatar_url = null, quartier = null, ville = null) {
-  localStorage.setItem(SESSION_KEY, JSON.stringify({
-    telephone, prenom, nom, email, auth_provider, avatar_url, quartier, ville,
-    expiresAt: Date.now() + SESSION_TTL_MS,
-  }));
+function saveSession(profile) {
+  const session = {
+    telephone:     profile.telephone,
+    prenom:        profile.prenom,
+    nom:           profile.nom ?? null,
+    email:         profile.email ?? null,
+    auth_provider: profile.auth_provider ?? null,
+    avatar_url:    profile.avatar_url ?? null,
+    quartier:      profile.quartier ?? null,
+    ville:         profile.ville ?? null,
+    expiresAt:     Date.now() + SESSION_TTL_MS,
+  };
+  localStorage.setItem(SESSION_KEY, JSON.stringify(session));
+  return session;
 }
 
 export async function clearSession() {
   localStorage.removeItem(SESSION_KEY);
+  sessionStorage.removeItem('pnr_admin');
   await supabase.auth.signOut().catch(() => {});
 }
 
-// ── RPCs téléphone ────────────────────────────────────────────
-async function findPassengerByPhone(telephone) {
-  const { data, error } = await supabase.rpc('get_passenger_by_phone', { p_telephone: telephone });
-  if (error || !data || data.length === 0) return null;
-  return data[0];
+// Marque la session admin (affichage du bouton Admin) si la base le confirme
+async function markAdminIfNeeded() {
+  if (await checkIsAdmin()) sessionStorage.setItem('pnr_admin', 'authenticated');
+  else sessionStorage.removeItem('pnr_admin');
 }
 
-async function verifyPassword(telephone, password) {
-  const { data, error } = await supabase.rpc('verify_passenger_password', {
-    p_telephone: telephone,
-    p_password:  password,
-  });
-  if (error) {
-    // Propager l'erreur pour que le handler puisse distinguer rate limit vs mauvais mdp
-    throw new Error(error.message || 'Erreur de connexion');
-  }
-  if (!data || (Array.isArray(data) && data.length === 0)) return null;
-  return Array.isArray(data) ? data[0] : data;
+// ── Accès base ────────────────────────────────────────────────
+async function getPhoneStatus(telephone) {
+  const { data, error } = await supabase.rpc('phone_status', { p_telephone: telephone });
+  if (error) throw error;
+  return data || { compte: false, passager: false, chauffeur: false };
 }
 
-async function registerPassenger(telephone, prenom, nom, quartier, ville, password) {
-  const { error } = await supabase.rpc('upsert_passenger', {
-    p_telephone: telephone,
-    p_prenom:    prenom,
-    p_nom:       nom,
-    p_quartier:  quartier,
-    p_ville:     ville,
-    p_password:  password,
+// Profil passager du compte connecté. S'il n'existe pas encore (compte
+// créé côté chauffeur), il est créé à partir du profil chauffeur.
+async function ensurePassengerProfile() {
+  const phone = await getCurrentPhone();
+  if (!phone) return null;
+
+  let { data } = await supabase.from('passengers').select('*').eq('telephone', phone).maybeSingle();
+  if (data) return data;
+
+  const { data: drv } = await supabase.from('drivers').select('prenom, nom').eq('id', phone).maybeSingle();
+  const { error } = await supabase.rpc('register_passenger', {
+    p_prenom: drv?.prenom || '',
+    p_nom:    drv?.nom    || '',
   });
   if (error) throw error;
+
+  ({ data } = await supabase.from('passengers').select('*').eq('telephone', phone).maybeSingle());
+  return data;
+}
+
+async function registerPassenger(prenom, nom, quartier, ville) {
+  const { error } = await supabase.rpc('register_passenger', {
+    p_prenom:   prenom,
+    p_nom:      nom,
+    p_quartier: quartier,
+    p_ville:    ville,
+  });
+  if (error) throw error;
+}
+
+// Création du compte Supabase Auth (téléphone + mot de passe)
+async function createAccount(telephone, password) {
+  const { data, error } = await supabase.auth.signUp({
+    email: phoneToEmail(telephone),
+    password,
+  });
+  if (error) throw new Error(authErrorMessage(error));
+  if (!data.session) {
+    // La confirmation par e-mail est encore activée dans Supabase
+    throw new Error('Inscription impossible pour le moment (configuration du serveur). Contactez le support.');
+  }
 }
 
 // ── Avatar upload ─────────────────────────────────────────────
 const AVATAR_ALLOWED_TYPES = ['image/jpeg', 'image/png', 'image/webp', 'image/gif'];
 const AVATAR_MAX_SIZE_MB   = 5;
 
-async function uploadAvatar(telephone, file) {
+async function uploadAvatar(telephone, file, folder = 'passengers') {
   if (!file) return null;
   if (!AVATAR_ALLOWED_TYPES.includes(file.type)) {
     throw new Error('Format non supporté. Utilisez JPEG, PNG, WebP ou GIF.');
@@ -108,7 +139,7 @@ async function uploadAvatar(telephone, file) {
   }
   const extMap = { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp', 'image/gif': 'gif' };
   const ext  = extMap[file.type];
-  const path = `passengers/${telephone}.${ext}`;
+  const path = `${folder}/${telephone}.${ext}`;
   const { error } = await supabase.storage
     .from('avatars')
     .upload(path, file, { upsert: true, contentType: file.type });
@@ -164,12 +195,19 @@ function validatePhone(prefix, digits) {
 
 // ── Point d'entrée principal ──────────────────────────────────
 export async function initAuth(onComplete) {
-  // Session locale existante ?
-  const session = getSession();
-  if (session) {
-    onComplete(session);
-    return;
+  // Session Supabase existante ?
+  const { data: authData } = await supabase.auth.getSession();
+  if (authData?.session) {
+    try {
+      const profile = await ensurePassengerProfile();
+      if (profile) {
+        await markAdminIfNeeded();
+        onComplete(saveSession(profile));
+        return;
+      }
+    } catch (_) { /* on retombe sur l'écran de connexion */ }
   }
+  localStorage.removeItem(SESSION_KEY);
 
   document.getElementById('auth-overlay').classList.add('visible');
 
@@ -203,9 +241,9 @@ export async function initAuth(onComplete) {
     setLoading(btnSend, true, 'Vérification…');
 
     try {
-      const existing = await findPassengerByPhone(currentPhone);
+      const status = await getPhoneStatus(currentPhone);
 
-      if (existing) {
+      if (status.compte) {
         // Numéro connu → demander le mot de passe
         document.getElementById('pw-phone-display').textContent = currentPhone;
         goTo('screen-password');
@@ -254,51 +292,26 @@ export async function initAuth(onComplete) {
     setLoading(btnLogin, true, 'Connexion…');
 
     try {
-      const profile = await verifyPassword(currentPhone, password);
+      const { error } = await supabase.auth.signInWithPassword({
+        email: phoneToEmail(currentPhone),
+        password,
+      });
 
-      if (!profile) {
+      if (error) {
         recordLoginAttempt(false);
-        showAuthError('pw-error', 'Mot de passe incorrect. Réessayez.');
+        showAuthError('pw-error', authErrorMessage(error));
         return;
       }
 
       recordLoginAttempt(true);
-      saveSession(
-        profile.telephone, profile.prenom, profile.nom,
-        profile.email, profile.auth_provider, profile.avatar_url,
-        profile.quartier, profile.ville
-      );
-
-      // Si ce numéro est l'admin, poser la session admin automatiquement
-      // (vérification côté serveur — le numéro admin n'est jamais dans le frontend)
-      try {
-        const adminRes = await supabase.rpc('verify_admin_password', {
-          p_telephone: currentPhone,
-          p_password:  password,
-        });
-        const isAdmin = adminRes.data === true
-          || (Array.isArray(adminRes.data) && adminRes.data[0] === true);
-        if (isAdmin) {
-          sessionStorage.setItem('pnr_admin', 'authenticated');
-          sessionStorage.setItem('pnr_admin_phone', currentPhone);
-        }
-      } catch (_) {}
+      const profile = await ensurePassengerProfile();
+      if (!profile) throw new Error('Profil introuvable');
+      await markAdminIfNeeded();
 
       document.getElementById('auth-overlay').classList.remove('visible');
-      onComplete({
-        telephone: profile.telephone,
-        prenom:    profile.prenom,
-        nom:       profile.nom,
-        quartier:  profile.quartier,
-        ville:     profile.ville,
-      });
+      onComplete(saveSession(profile));
     } catch (err) {
-      if (err?.message?.includes('RATE_LIMIT_EXCEEDED')) {
-        showAuthError('pw-error', 'Trop de tentatives. Attendez 5 minutes.');
-      } else {
-        showAuthError('pw-error', 'Erreur de connexion. Réessayez.');
-      }
-      recordLoginAttempt(false);
+      showAuthError('pw-error', 'Erreur de connexion. Réessayez.');
     } finally {
       setLoading(btnLogin, false, 'Se connecter');
     }
@@ -430,35 +443,40 @@ export async function initAuth(onComplete) {
       return;
     }
 
-    // ── Rôle Chauffeur → redirection avec prefill ──
-    if (selectedRole === 'driver') {
-      sessionStorage.setItem('pnr_driver_prefill', JSON.stringify({
-        telephone: currentPhone,
-        prenom,
-        nom,
-      }));
-      window.location.replace('driver-auth.html?prefill=1');
-      return;
-    }
-
-    // ── Rôle Passager → inscription normale ────────
     setLoading(btnStart, true, 'Inscription…');
 
     try {
-      await registerPassenger(currentPhone, prenom, nom, quartier, ville, password);
+      // 1. Création du compte (téléphone + mot de passe)
+      await createAccount(currentPhone, password);
 
-      let avatarUrl = null;
-      if (selectedAvatar) {
-        try { avatarUrl = await uploadAvatar(currentPhone, selectedAvatar); } catch (_) {}
+      // ── Rôle Chauffeur → suite de l'inscription côté véhicule ──
+      if (selectedRole === 'driver') {
+        let photoUrl = null;
+        if (selectedAvatar) {
+          try { photoUrl = await uploadAvatar(currentPhone, selectedAvatar, 'drivers'); } catch (_) {}
+        }
+        sessionStorage.setItem('pnr_driver_prefill', JSON.stringify({ prenom, nom, photo: photoUrl }));
+        window.location.replace('driver-vehicle.html');
+        return;
       }
 
-      saveSession(currentPhone, prenom, nom, null, null, avatarUrl, quartier, ville);
+      // ── Rôle Passager ────────────────────────────────
+      await registerPassenger(prenom, nom, quartier, ville);
+
+      if (selectedAvatar) {
+        try {
+          const avatarUrl = await uploadAvatar(currentPhone, selectedAvatar, 'passengers');
+          await supabase.from('passengers').update({ avatar_url: avatarUrl }).eq('telephone', currentPhone);
+        } catch (_) {}
+      }
+
+      const profile = await ensurePassengerProfile();
       document.getElementById('auth-overlay').classList.remove('visible');
-      onComplete({ telephone: currentPhone, prenom, nom, quartier, ville });
+      onComplete(saveSession(profile || { telephone: currentPhone, prenom, nom, quartier, ville }));
     } catch (err) {
       const msg = err?.message || 'Erreur lors de l\'inscription. Réessayez.';
       showAuthError('name-error', msg);
-      setLoading(btnStart, false, 'Commencer 🚖');
+      setLoading(btnStart, false, selectedRole === 'driver' ? 'Continuer →' : 'Commencer 🚖');
     }
   });
 }

@@ -3,7 +3,7 @@
 //  Flow téléphone : Numéro → lookup → mot de passe OU inscription
 // ============================================================
 
-import { supabase } from './supabase-config.js';
+import { supabase, phoneToEmail, getCurrentPhone, authErrorMessage } from './supabase-config.js';
 
 const SESSION_KEY    = 'pnr_driver';
 const SESSION_TTL_MS = 7 * 24 * 60 * 60 * 1000; // 7 jours
@@ -37,50 +37,39 @@ function recordLoginAttempt(success) {
 }
 
 // ── Session ──────────────────────────────────────────────────
-export function getDriverSession() {
-  try {
-    const raw = localStorage.getItem(SESSION_KEY);
-    if (!raw) return null;
-    const parsed = JSON.parse(raw);
-    if (parsed.expiresAt && Date.now() > parsed.expiresAt) {
-      localStorage.removeItem(SESSION_KEY);
-      return null;
-    }
-    return parsed;
-  } catch { return null; }
-}
-
-function saveDriverSession(telephone, prenom, nom = null, photo = null, email = null, auth_provider = null) {
-  localStorage.setItem(SESSION_KEY, JSON.stringify({
-    telephone, prenom, nom, photo, email, auth_provider, role: 'driver',
-    expiresAt: Date.now() + SESSION_TTL_MS,
-  }));
-}
-
+//  La session est gérée par Supabase Auth. Après connexion, on
+//  envoie le chauffeur vers son tableau de bord, ou vers la fiche
+//  véhicule si son inscription chauffeur n'est pas terminée.
 export async function clearDriverSession() {
   localStorage.removeItem(SESSION_KEY);
+  sessionStorage.removeItem('pnr_admin');
+  await supabase.auth.signOut().catch(() => {});
 }
 
-// ── RPCs téléphone ────────────────────────────────────────────
-async function findDriverByPhone(telephone) {
-  const { data } = await supabase
-    .from('drivers')
-    .select('telephone, prenom, nom, photo')
-    .eq('telephone', telephone)
-    .maybeSingle();
-  return data || null;
+async function getPhoneStatus(telephone) {
+  const { data, error } = await supabase.rpc('phone_status', { p_telephone: telephone });
+  if (error) throw error;
+  return data || { compte: false, passager: false, chauffeur: false };
 }
 
-async function verifyDriverPassword(telephone, password) {
-  const { data, error } = await supabase.rpc('verify_driver_password', {
-    p_telephone: telephone,
-    p_password:  password,
-  });
-  if (error) {
-    throw new Error(error.message || 'Erreur de connexion');
+async function goToDriverSpace() {
+  const phone = await getCurrentPhone();
+  if (!phone) return false;
+
+  const { data: driver } = await supabase.from('drivers').select('id').eq('id', phone).maybeSingle();
+  if (driver) {
+    window.location.replace('driver.html');
+    return true;
   }
-  if (!data || (Array.isArray(data) && data.length === 0)) return null;
-  return Array.isArray(data) ? data[0] : data;
+
+  // Compte existant (passager) sans profil chauffeur → compléter l'inscription
+  const { data: pax } = await supabase.from('passengers')
+    .select('prenom, nom').eq('telephone', phone).maybeSingle();
+  sessionStorage.setItem('pnr_driver_prefill', JSON.stringify({
+    prenom: pax?.prenom || '', nom: pax?.nom || '', photo: null,
+  }));
+  window.location.replace('driver-vehicle.html');
+  return true;
 }
 
 // ── Avatar upload ─────────────────────────────────────────────
@@ -151,29 +140,16 @@ function validatePhone(prefix, digits) {
 
 // ── Point d'entrée ───────────────────────────────────────────
 export async function initDriverAuth() {
-  // 1. Session locale existante ?
-  const session = getDriverSession();
-  if (session) {
-    window.location.replace('driver.html');
-    return;
-  }
+  // 1. Session Supabase existante ?
+  const { data: authData } = await supabase.auth.getSession();
+  if (authData?.session && await goToDriverSpace()) return;
 
   // Bascule afficher/masquer
   bindTogglePassword('btn-pw-toggle-login',   'pw-input',          'pw-eye-login');
   bindTogglePassword('btn-pw-toggle-signup',  'signup-pw-input',   'pw-eye-signup');
   bindTogglePassword('btn-pw-toggle-confirm', 'signup-pw-confirm', 'pw-eye-confirm');
 
-  // 2. Prefill depuis le formulaire passager ?
-  const params  = new URLSearchParams(location.search);
-  const prefill = params.get('prefill') === '1'
-    ? (() => { try { return JSON.parse(sessionStorage.getItem('pnr_driver_prefill') || ''); } catch { return null; } })()
-    : null;
-
-  if (prefill) {
-    sessionStorage.removeItem('pnr_driver_prefill');
-  }
-
-  let currentPhone = prefill?.telephone || '';
+  let currentPhone = '';
 
   // ════════════════════════════════════════════════════════════
   // ÉCRAN 1 — Téléphone
@@ -181,20 +157,6 @@ export async function initDriverAuth() {
   const btnSend    = document.getElementById('btn-send-otp');
   const phoneInput = document.getElementById('auth-phone-input');
   const prefixSel  = document.getElementById('phone-prefix-select');
-
-  // Si prefill : aller directement au formulaire profil
-  if (prefill) {
-    goTo('screen-name');
-    const prenomEl = document.getElementById('prenom-input');
-    const nomEl    = document.getElementById('nom-input');
-    if (prenomEl) prenomEl.value = prefill.prenom || '';
-    if (nomEl)    nomEl.value    = prefill.nom    || '';
-    setTimeout(() => {
-      prenomEl?.dispatchEvent(new Event('input'));
-      nomEl?.dispatchEvent(new Event('input'));
-      prenomEl?.focus();
-    }, 350);
-  }
 
   phoneInput.addEventListener('input', () => {
     phoneInput.value = phoneInput.value.replace(/\D/g, '').slice(0, 9);
@@ -212,10 +174,10 @@ export async function initDriverAuth() {
     setLoading(btnSend, true, 'Vérification…');
 
     try {
-      const existing = await findDriverByPhone(currentPhone);
+      const status = await getPhoneStatus(currentPhone);
 
-      if (existing) {
-        // Chauffeur connu → demander le mot de passe
+      if (status.compte) {
+        // Compte connu (chauffeur ou passager) → demander le mot de passe
         document.getElementById('pw-phone-display').textContent = currentPhone;
         goTo('screen-password');
         setTimeout(() => document.getElementById('pw-input').focus(), 350);
@@ -262,24 +224,21 @@ export async function initDriverAuth() {
     setLoading(btnLogin, true, 'Connexion…');
 
     try {
-      const profile = await verifyDriverPassword(currentPhone, password);
+      const { error } = await supabase.auth.signInWithPassword({
+        email: phoneToEmail(currentPhone),
+        password,
+      });
 
-      if (!profile) {
+      if (error) {
         recordLoginAttempt(false);
-        showAuthError('pw-error', 'Mot de passe incorrect. Réessayez.');
+        showAuthError('pw-error', authErrorMessage(error));
         return;
       }
 
       recordLoginAttempt(true);
-      saveDriverSession(profile.telephone, profile.prenom, profile.nom, profile.photo);
-      window.location.replace('driver.html');
+      await goToDriverSpace();
     } catch (err) {
-      if (err?.message?.includes('RATE_LIMIT_EXCEEDED')) {
-        showAuthError('pw-error', 'Trop de tentatives. Attendez 5 minutes.');
-      } else {
-        showAuthError('pw-error', 'Erreur de connexion. Réessayez.');
-      }
-      recordLoginAttempt(false);
+      showAuthError('pw-error', 'Erreur de connexion. Réessayez.');
     } finally {
       setLoading(btnLogin, false, 'Se connecter');
     }
@@ -379,15 +338,24 @@ export async function initDriverAuth() {
 
     setLoading(btnStart, true, 'Continuer');
     try {
+      // 1. Création du compte (téléphone + mot de passe)
+      const { data, error } = await supabase.auth.signUp({
+        email: phoneToEmail(currentPhone),
+        password,
+      });
+      if (error) throw new Error(authErrorMessage(error));
+      if (!data.session) {
+        throw new Error('Inscription impossible pour le moment (configuration du serveur). Contactez le support.');
+      }
+
+      // 2. Photo de profil (facultative)
       let photoUrl = null;
       if (selectedAvatar) {
         try { photoUrl = await uploadDriverAvatar(currentPhone, selectedAvatar); } catch (_) {}
       }
 
-      // Stocker le mot de passe temporairement pour driver-vehicle.html
-      sessionStorage.setItem('pnr_driver_pending_pw', password);
-
-      saveDriverSession(currentPhone, prenom, nom, photoUrl);
+      // 3. Suite : fiche véhicule et permis
+      sessionStorage.setItem('pnr_driver_prefill', JSON.stringify({ prenom, nom, photo: photoUrl }));
       window.location.replace('driver-vehicle.html');
     } catch (err) {
       const msg = err?.message || 'Erreur lors de la sauvegarde. Réessayez.';

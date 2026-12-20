@@ -56,7 +56,7 @@ export async function checkDriverAccess(driverId, supabase) {
 
   // 3. Aucun accès → vérifier si la période gratuite peut être créée
   if (config.gratuite_active === 'true') {
-    const created = await createFreeAccess(driverId, supabase, parseInt(config.gratuite_duree_mois, 10));
+    const created = await createFreeAccess(driverId, supabase);
     if (created) {
       return { status: 'gratuit', expiration: created.date_expiration, row: created };
     }
@@ -85,25 +85,11 @@ async function getAppConfig(supabase) {
 }
 
 // ── Créer la période gratuite ────────────────────────────────
-async function createFreeAccess(driverId, supabase, mois = 1) {
-  const now = new Date();
-  const exp = new Date(now);
-  exp.setMonth(exp.getMonth() + mois);
-
-  const { data, error } = await supabase
-    .from('driver_access')
-    .insert({
-      driver_id:       driverId,
-      type:            'gratuit',
-      montant:         0,
-      date_debut:      now.toISOString(),
-      date_expiration: exp.toISOString(),
-      statut:          'actif',
-    })
-    .select()
-    .single();
-
-  if (error) { return null; }
+// Créée par le serveur (durée lue dans app_config) : le navigateur
+// ne peut plus choisir lui-même sa date d'expiration.
+async function createFreeAccess(_driverId, supabase) {
+  const { data, error } = await supabase.rpc('claim_free_access');
+  if (error || !data) return null;
   return data;
 }
 

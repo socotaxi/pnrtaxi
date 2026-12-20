@@ -1,8 +1,30 @@
-import { supabase }         from './supabase-config.js';
-import { getDriverSession } from './driver-auth.js';
+import { supabase, getCurrentPhone } from './supabase-config.js';
 
-const session = getDriverSession();
-if (!session) window.location.replace('driver-auth.html?m=signup');
+// ── Compte connecté (créé à l'étape précédente) ────────────────
+const telephone = await getCurrentPhone();
+if (!telephone) {
+  window.location.replace('driver-auth.html?m=signup');
+  throw new Error('Non connecté');
+}
+
+let prefill = null;
+try { prefill = JSON.parse(sessionStorage.getItem('pnr_driver_prefill') || 'null'); } catch { prefill = null; }
+
+if (!prefill) {
+  // Rechargement de la page : on relit le profil existant
+  const [{ data: drv }, { data: pax }] = await Promise.all([
+    supabase.from('drivers').select('prenom, nom, photo').eq('id', telephone).maybeSingle(),
+    supabase.from('passengers').select('prenom, nom').eq('telephone', telephone).maybeSingle(),
+  ]);
+  prefill = drv || pax || {};
+}
+
+const session = {
+  telephone,
+  prenom: prefill.prenom || '',
+  nom:    prefill.nom    || '',
+  photo:  prefill.photo  || null,
+};
 
 // Pré-remplir nom & prénom depuis la session
 if (session.nom)    document.getElementById('p-nom').value    = session.nom.toUpperCase();
@@ -262,9 +284,16 @@ avatarInput.addEventListener('change', () => {
   reader.readAsDataURL(file);
 });
 
+function fileExt(file) {
+  const byType = { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp', 'image/gif': 'gif', 'image/heic': 'heic' };
+  if (byType[file.type]) return byType[file.type];
+  const ext = (file.name.split('.').pop() || '').toLowerCase();
+  return /^[a-z0-9]{2,5}$/.test(ext) ? ext : 'jpg';
+}
+
 async function uploadAvatar(telephone) {
   if (!avatarFile) return null;
-  const ext  = avatarFile.name.split('.').pop();
+  const ext  = fileExt(avatarFile);
   const path = `drivers/${telephone}.${ext}`;
   const { error } = await supabase.storage
     .from('avatars')
@@ -320,16 +349,16 @@ permisBackdrop.addEventListener('click', (e) => {
 permisInput.addEventListener('change',  () => applyPermisFile(permisInput.files[0]));
 permisCamera.addEventListener('change', () => applyPermisFile(permisCamera.files[0]));
 
+// Le permis va dans le bucket PRIVÉ « documents » : on stocke son chemin,
+// pas d'URL publique. Seuls le chauffeur et l'admin peuvent le lire.
 async function uploadPermisPhoto(telephone) {
   if (!permisFile) return null;
-  const ext  = permisFile.name.split('.').pop();
-  const path = `drivers/${telephone}_permis.${ext}`;
+  const path = `${telephone.replace(/\D/g, '')}/permis.${fileExt(permisFile)}`;
   const { error } = await supabase.storage
-    .from('avatars')
+    .from('documents')
     .upload(path, permisFile, { upsert: true, contentType: permisFile.type });
   if (error) throw error;
-  const { data } = supabase.storage.from('avatars').getPublicUrl(path);
-  return data.publicUrl;
+  return path;
 }
 
 // ── Sauvegarde finale ──────────────────────────────────────────
@@ -350,44 +379,34 @@ btnSaveAll.addEventListener('click', async () => {
   btnSaveAll.textContent = '…';
 
   try {
-    // Upload photos (Storage ouvert aux anon via RLS)
+    // Upload des photos (compte connecté)
     const newPhotoUrl    = await uploadAvatar(session.telephone);
     const photoUrl       = newPhotoUrl || session.photo || null;
     const permisPhotoUrl = await uploadPermisPhoto(session.telephone);
 
-    // Enregistrement via RPC SECURITY DEFINER (contourne RLS INSERT)
-    // Le mot de passe est lu UNE SEULE FOIS puis effacé dans le bloc finally.
-    const pendingPw = sessionStorage.getItem('pnr_driver_pending_pw') || '';
-    let rpcError = null;
-    try {
-      const { error } = await supabase.rpc('register_driver', {
-        p_telephone       : session.telephone,
-        p_prenom          : session.prenom,
-        p_nom             : session.nom,
-        p_photo           : photoUrl       || '',
-        p_type_vehicule   : selectedType,
-        p_marque          : marque,
-        p_modele          : modele,
-        p_couleur         : couleur,
-        p_immatriculation : plaque,
-        p_etat_vehicule   : selectedCondition,
-        p_climatisation   : selectedClim === 'oui',
-        p_cylindree       : cyl || '',
-        p_permis_pays     : pays,
-        p_permis_nom      : nom,
-        p_permis_prenom   : prenom,
-        p_permis_numero   : numero,
-        p_permis_date     : date || '',
-        p_permis_photo    : permisPhotoUrl || '',
-        p_password        : pendingPw,
-      });
-      rpcError = error;
-    } finally {
-      // Toujours effacer le mot de passe, qu'il y ait erreur ou non
-      sessionStorage.removeItem('pnr_driver_pending_pw');
-    }
+    // Enregistrement du profil chauffeur pour le compte connecté
+    const { error: rpcError } = await supabase.rpc('register_driver', {
+      p_prenom          : session.prenom,
+      p_nom             : session.nom,
+      p_photo           : photoUrl       || '',
+      p_type_vehicule   : selectedType,
+      p_marque          : marque,
+      p_modele          : modele,
+      p_couleur         : couleur,
+      p_immatriculation : plaque,
+      p_etat_vehicule   : selectedCondition,
+      p_climatisation   : selectedClim === 'oui',
+      p_cylindree       : cyl || '',
+      p_permis_pays     : pays,
+      p_permis_nom      : nom,
+      p_permis_prenom   : prenom,
+      p_permis_numero   : numero,
+      p_permis_date     : date || '',
+      p_permis_photo    : permisPhotoUrl || '',
+    });
 
     if (rpcError) throw rpcError;
+    sessionStorage.removeItem('pnr_driver_prefill');
     window.location.replace('driver.html');
 
   } catch (err) {
