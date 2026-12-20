@@ -11,7 +11,7 @@ import { PNR_CENTER, etaMinutes, isInPointeNoire } from './geo.js';
 import { findQuartier, quartierOptionsHtml } from './quartiers.js';
 import {
   getMyActiveRide, getRide, getHistory, getOpenRequests, makeOffer, withdrawOffer,
-  advanceRide, watch, readableError,
+  advanceRide, watch, readableError, getConfig,
 } from './rides-api.js';
 import {
   escapeHtml, avatarHtml, formatPrice, formatKm, ratingHtml, waLink, toast, beep,
@@ -160,7 +160,7 @@ function openPending() {
 
 function onAccessChanged() {
   if (!online) renderAccessCard($('access-card'));
-  if (!$('screen-subscription').classList.contains('pr-hidden')) renderAccessCard($('sub-status'));
+  if (!$('screen-subscription').classList.contains('pr-hidden')) openSubscription();
 }
 
 async function renderAccessCard(el) {
@@ -168,8 +168,14 @@ async function renderAccessCard(el) {
   const a = await checkDriverAccess(phone, supabase);
   const until = a.expiration
     ? new Date(a.expiration).toLocaleString('fr-FR', { dateStyle: 'short', timeStyle: 'short' }) : '';
+  // Fin de la gratuité affichée en jour (la fin tombe à minuit le lendemain)
+  const freeUntil = a.expiration
+    ? new Date(new Date(a.expiration).getTime() - 1000).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' }) : '';
+  const isLaunch = a.status === 'gratuit' && a.row?.ref_paiement === 'LANCEMENT';
   const view = {
-    gratuit:    [ICONS.gift, 'Accès gratuit', `Valable jusqu'au ${until}`],
+    gratuit:    isLaunch
+      ? [ICONS.gift, 'Lancement gratuit', `Rien à payer jusqu'au ${freeUntil}`]
+      : [ICONS.gift, 'Accès offert', `Valable jusqu'au ${until}`],
     actif:      [ICONS.checkCircle, `Accès ${a.row?.type === 'semaine' ? 'semaine' : 'journée'} actif`, `Valable jusqu'au ${until}`],
     en_attente: [ICONS.clock, 'Paiement en vérification', 'L\'administrateur va valider votre accès.'],
     expire:     [ICONS.lock, 'Accès expiré', 'Achetez un accès pour vous remettre en service.'],
@@ -187,6 +193,7 @@ async function renderAccessCard(el) {
     $('btn-go-online').textContent = ['actif', 'gratuit'].includes(a.status) ? 'Passer en service'
       : a.status === 'en_attente' ? 'Paiement en vérification' : 'Acheter un accès';
   }
+  return a;
 }
 
 // ── Carte et GPS ─────────────────────────────────────────────
@@ -537,9 +544,26 @@ function renderDrawerProfile() {
   $('drawer-rating').innerHTML = ratingHtml(driver.rating_avg, driver.rating_count);
 }
 
-function openSubscription() {
+async function openSubscription() {
   $('screen-subscription').classList.remove('pr-hidden');
-  renderAccessCard($('sub-status'));
+  $('btn-subscribe').classList.add('pr-hidden');
+  $('sub-hint').textContent = '';
+  const [a, cfg] = await Promise.all([renderAccessCard($('sub-status')), getConfig()]);
+  const prices = `accès journée ${formatPrice(cfg.tarif_journee || 500)} ou semaine ${formatPrice(cfg.tarif_semaine || 1000)}, par MTN Money ou Airtel Money`;
+
+  if (a.status === 'gratuit') {
+    // Lancement ou accès offert : rien à acheter
+    $('sub-hint').textContent = a.row?.ref_paiement === 'LANCEMENT'
+      ? `Pendant le lancement, PicknRide est gratuit pour les chauffeurs : aucune commission et aucun abonnement à payer. Ensuite : ${prices}.`
+      : `Votre accès vous est offert. Ensuite : ${prices}.`;
+  } else if (a.status === 'actif') {
+    $('sub-hint').textContent = `Aucune commission sur vos courses. Pour renouveler : ${prices}.`;
+  } else if (a.status === 'en_attente') {
+    $('sub-hint').textContent = 'Votre paiement est en cours de vérification par l\'administrateur. Vous serez prévenu dès l\'activation.';
+  } else {
+    $('sub-hint').textContent = `Aucune commission sur vos courses : ${prices}, validé par l'administrateur.`;
+    $('btn-subscribe').classList.remove('pr-hidden');
+  }
 }
 
 async function openHistory() {
