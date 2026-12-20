@@ -69,12 +69,17 @@
       background: radial-gradient(circle at 85% 0%, rgba(26,155,197,.25), transparent 55%);
       pointer-events: none;
     }
+    .demo-label {
+      position: relative; display: inline-block; margin-bottom: 12px;
+      font-size: 11px; font-weight: 800; letter-spacing: .06em; text-transform: uppercase;
+      color: var(--pr-muted);
+    }
     .demo-req { position: relative; display: flex; align-items: center; gap: 12px; padding-bottom: 14px; border-bottom: 1px solid var(--pr-line); }
     .demo-route { flex: 1; min-width: 0; font-size: 14px; }
     .demo-route div { display: flex; align-items: center; gap: 8px; padding: 2px 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     .dot { width: 10px; height: 10px; border-radius: 50%; background: var(--pr-brand); flex-shrink: 0; }
     .dot--dest { border-radius: 3px; background: #fff; }
-    .demo-price { text-align: right; }
+    .demo-price { text-align: right; flex-shrink: 0; }
     .demo-price strong { display: block; font-size: 22px; font-weight: 800; }
     .demo-price span { font-size: 12px; color: var(--pr-muted); }
     .offer {
@@ -82,20 +87,24 @@
       margin-top: 12px; padding: 12px; border-radius: 16px; background: var(--pr-surface-2);
       animation: rise .5s ease both;
     }
-    .offer:nth-child(3) { animation-delay: .35s; }
-    .offer:nth-child(4) { animation-delay: .7s; }
+    .offer:nth-of-type(2) { animation-delay: .35s; }
+    .offer:nth-of-type(3) { animation-delay: .7s; }
+    .demo-hint { position: relative; margin: 12px 0 0; font-size: 13px; color: var(--pr-muted); line-height: 1.4; }
     .avatar {
       width: 42px; height: 42px; border-radius: 50%; flex-shrink: 0;
       display: flex; align-items: center; justify-content: center; font-weight: 800;
       background: var(--pr-surface-3);
     }
     .offer-main { flex: 1; min-width: 0; }
+    .offer-name, .offer-meta { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     .offer-name { font-weight: 700; font-size: 15px; }
     .offer-meta { font-size: 12px; color: var(--pr-muted); margin-top: 2px; }
-    .offer-price { font-weight: 800; font-size: 16px; text-align: right; }
+    .offer-side { flex-shrink: 0; display: flex; flex-direction: column; align-items: flex-end; gap: 6px; }
+    .offer-price { font-weight: 800; font-size: 16px; white-space: nowrap; }
+    .offer-price small { font-size: 11px; font-weight: 700; color: var(--pr-muted); }
     .offer-btn {
-      margin-left: 6px; padding: 9px 12px; border-radius: 12px;
-      background: var(--pr-brand); color: #fff; font-size: 13px; font-weight: 800;
+      padding: 6px 12px; border-radius: 10px;
+      background: var(--pr-brand); color: #fff; font-size: 12px; font-weight: 800;
     }
     .star { color: #fbbf24; }
     @keyframes rise { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
@@ -232,24 +241,26 @@
       <h1>Votre prix.<br /><span>Votre chauffeur.</span></h1>
       <p>Dites où vous allez et combien vous voulez payer. Les chauffeurs proches acceptent ou vous font une offre : vous choisissez.</p>
 
-      <div class="demo" aria-hidden="true">
-        <div class="demo-req">
+      <div class="demo">
+        <span class="demo-label">Exemple de course</span>
+        <div class="demo-req" aria-hidden="true">
           <div class="demo-route">
-            <div><span class="dot"></span>Loandjili — près de la pharmacie</div>
+            <div><span class="dot"></span>Loandjili, pharmacie</div>
             <div><span class="dot dot--dest"></span>Grand Marché</div>
           </div>
           <div class="demo-price"><strong>1 500</strong><span>FCFA proposés</span></div>
         </div>
-        <div class="offer">
+        <div class="offer" aria-hidden="true">
           <div class="avatar">J</div>
-          <div class="offer-main"><div class="offer-name">Jean · <span class="star">★</span> 4,9</div><div class="offer-meta">Toyota Corolla · 4 min</div></div>
-          <div class="offer-price">1 500</div><span class="offer-btn">Accepter</span>
+          <div class="offer-main"><div class="offer-name">Jean · <span class="star">★</span> 4,9</div><div class="offer-meta">Corolla · 4 min</div></div>
+          <div class="offer-side"><div class="offer-price">1 500 <small>F</small></div><span class="offer-btn">Accepter</span></div>
         </div>
-        <div class="offer">
+        <div class="offer" aria-hidden="true">
           <div class="avatar">M</div>
           <div class="offer-main"><div class="offer-name">Mireille · <span class="star">★</span> 4,8</div><div class="offer-meta">Moto · 2 min</div></div>
-          <div class="offer-price">1 700</div><span class="offer-btn">Accepter</span>
+          <div class="offer-side"><div class="offer-price">1 700 <small>F</small></div><span class="offer-btn">Accepter</span></div>
         </div>
+        <p class="demo-hint">Vous proposez 1 500 FCFA. Jean accepte votre prix, Mireille propose 1 700 : vous choisissez.</p>
       </div>
     </section>
 
