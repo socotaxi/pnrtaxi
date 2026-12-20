@@ -11,6 +11,11 @@ const PHOTON = 'https://photon.komoot.io';
 export const PNR_CENTER = { lat: -4.7889, lng: 11.8653 };
 const PNR_BBOX = '11.75,-4.90,12.05,-4.65'; // ouest,sud,est,nord
 
+// La position est-elle dans la zone de Pointe-Noire (avec une marge) ?
+export function isInPointeNoire(lat, lng) {
+  return lat >= -4.97 && lat <= -4.58 && lng >= 11.70 && lng <= 12.10;
+}
+
 function labelFromFeature(f) {
   const p = f.properties || {};
   const main = p.name || [p.street, p.housenumber].filter(Boolean).join(' ') || p.district || p.city || 'Point sur la carte';

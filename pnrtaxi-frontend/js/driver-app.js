@@ -7,7 +7,8 @@
 import { supabase, getCurrentPhone, checkIsAdmin } from './supabase-config.js';
 import { initPaymentModal, checkDriverAccess } from './payment.js';
 import { showRatingModal } from './ratings.js';
-import { PNR_CENTER, etaMinutes } from './geo.js';
+import { PNR_CENTER, etaMinutes, isInPointeNoire } from './geo.js';
+import { findQuartier, quartierOptionsHtml } from './quartiers.js';
 import {
   getMyActiveRide, getRide, getHistory, getOpenRequests, makeOffer, withdrawOffer,
   advanceRide, watch, readableError,
@@ -30,6 +31,9 @@ let payment = null;
 
 let map = null, meMarker = null, pickupMarker = null, destMarker = null;
 let gpsWatch = null, lastSent = { lat: null, lng: null, at: 0 };
+const SIM_KEY = 'pnr_sim_quartier';
+let simQuartier = findQuartier(localStorage.getItem(SIM_KEY) || '');  // position de test hors de Pointe-Noire
+let simTimer = null;
 let requests = [];
 let renderedKey = '';
 const seenRequests = new Set();
@@ -201,19 +205,60 @@ function initMap() {
 }
 
 function startGps() {
-  if (!navigator.geolocation) { toast('GPS indisponible sur cet appareil.'); return; }
+  initSimulation();
+  if (!navigator.geolocation) { showSimCard('GPS indisponible sur cet appareil.'); return; }
   let first = true;
   gpsWatch = navigator.geolocation.watchPosition(async (pos) => {
     const { latitude: lat, longitude: lng } = pos.coords;
+    if (!isInPointeNoire(lat, lng)) {
+      showSimCard('Votre GPS vous place hors de Pointe-Noire.');
+      return;
+    }
+    // Vrai GPS dans Pointe-Noire : il remplace toute position de test
+    if (simQuartier) { localStorage.removeItem(SIM_KEY); simQuartier = null; clearInterval(simTimer); }
+    $('sim-card').classList.add('pr-hidden');
     meMarker.setLatLng([lat, lng]);
     if (first) { map.setView([lat, lng], 16); first = false; }
-    const moved = lastSent.lat == null || Math.abs(lat - lastSent.lat) > 0.0001 || Math.abs(lng - lastSent.lng) > 0.0001;
-    if (!moved && Date.now() - lastSent.at < HEARTBEAT_MS) return;
-    lastSent = { lat, lng, at: Date.now() };
-    await supabase.from('drivers').update({ lat, lng, last_seen: new Date().toISOString() }).eq('id', phone);
+    await sendPosition(lat, lng);
   }, (err) => {
+    showSimCard(err.code === 1 ? 'Localisation refusée.' : 'Position GPS introuvable.');
     if (err.code === 1) toast('Activez la localisation : les passagers doivent voir où vous êtes.', 5000);
   }, { enableHighAccuracy: true, maximumAge: 10000, timeout: 20000 });
+}
+
+async function sendPosition(lat, lng, force = false) {
+  const moved = lastSent.lat == null || Math.abs(lat - lastSent.lat) > 0.0001 || Math.abs(lng - lastSent.lng) > 0.0001;
+  if (!force && !moved && Date.now() - lastSent.at < HEARTBEAT_MS) return;
+  lastSent = { lat, lng, at: Date.now() };
+  await supabase.from('drivers').update({ lat, lng, last_seen: new Date().toISOString() }).eq('id', phone);
+}
+
+// ── Position de test (hors de Pointe-Noire uniquement) ───────
+function initSimulation() {
+  $('sim-quartier').innerHTML = quartierOptionsHtml('Choisir un quartier');
+  $('sim-quartier').addEventListener('change', () => {
+    const q = findQuartier($('sim-quartier').value);
+    if (q) localStorage.setItem(SIM_KEY, q.name); else localStorage.removeItem(SIM_KEY);
+    applySimulation(q);
+  });
+  if (simQuartier) { showSimCard('Position de test active.'); applySimulation(simQuartier); }
+}
+
+function showSimCard(reason) {
+  $('sim-reason').textContent = reason;
+  $('sim-quartier').value = simQuartier?.name || '';
+  $('sim-card').classList.remove('pr-hidden');
+}
+
+function applySimulation(q) {
+  simQuartier = q;
+  clearInterval(simTimer);
+  if (!q) return;
+  meMarker.setLatLng([q.lat, q.lng]);
+  map.setView([q.lat, q.lng], 15);
+  sendPosition(q.lat, q.lng, true);
+  simTimer = setInterval(() => sendPosition(q.lat, q.lng, true), HEARTBEAT_MS);
+  toast(`Position de test : ${q.name}`);
 }
 
 // ── Demandes à proximité ─────────────────────────────────────
@@ -567,6 +612,7 @@ async function logout() {
   clearInterval(tickTimer);
   rideWatchers.forEach(stop => stop());
   if (gpsWatch != null) navigator.geolocation.clearWatch(gpsWatch);
+  clearInterval(simTimer);
   if (online) await supabase.from('drivers').update({ disponible: false }).eq('id', phone);
   localStorage.removeItem('pnr_driver');
   sessionStorage.removeItem('pnr_admin');

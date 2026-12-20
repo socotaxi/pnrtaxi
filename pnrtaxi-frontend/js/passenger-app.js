@@ -8,7 +8,7 @@ import { supabase } from './supabase-config.js';
 import { loadPassengerSession, clearSession } from './auth.js';
 import { showRatingModal } from './ratings.js';
 import {
-  PNR_CENTER, getPosition, roadKm, distanceKm, etaMinutes,
+  PNR_CENTER, getPosition, isInPointeNoire, roadKm, distanceKm, etaMinutes,
   getRecentPlaces, addRecentPlace,
 } from './geo.js';
 import { findQuartier, nearestQuartier, quartierOptionsHtml } from './quartiers.js';
@@ -106,9 +106,18 @@ function initMap() {
 const divIcon = (cls, html = '', size = 18) =>
   L.divIcon({ className: '', html: `<div class="${cls}">${html}</div>`, iconSize: [size, size], iconAnchor: [size / 2, size / 2] });
 
+let outsideWarned = false;
+
 async function locateMe(center) {
   try {
     const pos = await getPosition();
+    // Hors de Pointe-Noire (ex. test depuis l'étranger) : on n'utilise pas le GPS
+    if (!isInPointeNoire(pos.lat, pos.lng)) {
+      if (!outsideWarned || center) toast('Vous êtes hors de Pointe-Noire : choisissez votre quartier de départ dans le formulaire.', 5000);
+      outsideWarned = true;
+      if (center) map.setView([PNR_CENTER.lat, PNR_CENTER.lng], 14);
+      return;
+    }
     if (!meMarker) meMarker = L.marker([pos.lat, pos.lng], { icon: divIcon('pr-marker-me') }).addTo(map);
     else meMarker.setLatLng([pos.lat, pos.lng]);
     if (center) map.setView([pos.lat, pos.lng], 16);
