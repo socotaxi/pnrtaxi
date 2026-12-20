@@ -15,7 +15,7 @@ import {
 } from './rides-api.js';
 import {
   escapeHtml, avatarHtml, formatPrice, formatKm, ratingHtml, waLink, toast, beep,
-  setupDrawer, ICONS, VEHICLE_LABEL, VEHICLE_EMOJI,
+  setupDrawer, ICONS, VEHICLE_LABEL, VEHICLE_ICON,
 } from './ui.js';
 
 const POLL_MS      = 5000;   // rafraîchissement des demandes
@@ -169,15 +169,15 @@ async function renderAccessCard(el) {
   const until = a.expiration
     ? new Date(a.expiration).toLocaleString('fr-FR', { dateStyle: 'short', timeStyle: 'short' }) : '';
   const view = {
-    gratuit:    ['🎁', 'Accès gratuit', `Valable jusqu'au ${until}`],
-    actif:      ['✅', `Accès ${a.row?.type === 'semaine' ? 'semaine' : 'journée'} actif`, `Valable jusqu'au ${until}`],
-    en_attente: ['⏳', 'Paiement en vérification', 'L\'administrateur va valider votre accès.'],
-    expire:     ['🔒', 'Accès expiré', 'Achetez un accès pour vous remettre en service.'],
-    none:       ['🔒', 'Aucun accès', 'Achetez un accès journée ou semaine pour recevoir des courses.'],
-  }[a.status] || ['🔒', 'Aucun accès', ''];
+    gratuit:    [ICONS.gift, 'Accès gratuit', `Valable jusqu'au ${until}`],
+    actif:      [ICONS.checkCircle, `Accès ${a.row?.type === 'semaine' ? 'semaine' : 'journée'} actif`, `Valable jusqu'au ${until}`],
+    en_attente: [ICONS.clock, 'Paiement en vérification', 'L\'administrateur va valider votre accès.'],
+    expire:     [ICONS.lock, 'Accès expiré', 'Achetez un accès pour vous remettre en service.'],
+    none:       [ICONS.lock, 'Aucun accès', 'Achetez un accès journée ou semaine pour recevoir des courses.'],
+  }[a.status] || [ICONS.lock, 'Aucun accès', ''];
   el.innerHTML = `
     <div class="pr-person">
-      <div class="pr-avatar" style="font-size:22px">${view[0]}</div>
+      <div class="pr-avatar pr-avatar--icon">${view[0]}</div>
       <div class="pr-person__main">
         <div class="pr-person__name">${view[1]}</div>
         <div class="pr-person__meta">${escapeHtml(view[2])}</div>
@@ -197,7 +197,7 @@ function initMap() {
   const start = driver.lat ? [driver.lat, driver.lng] : [PNR_CENTER.lat, PNR_CENTER.lng];
   map = L.map('map', { zoomControl: false }).setView(start, 15);
   L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '© OpenStreetMap' }).addTo(map);
-  meMarker = L.marker(start, { icon: divIcon('pr-marker-vehicle', VEHICLE_EMOJI[driver.type_vehicule] || '🚗', 34) }).addTo(map);
+  meMarker = L.marker(start, { icon: divIcon('pr-marker-vehicle', VEHICLE_ICON[driver.type_vehicule] || ICONS.car, 34) }).addTo(map);
   $('btn-locate').addEventListener('click', () => {
     if (lastSent.lat != null) map.setView([lastSent.lat, lastSent.lng], 16);
     else toast('Position GPS en attente…');
@@ -328,7 +328,7 @@ function renderRequests() {
           <div class="pr-route__row"><span class="pr-field__dot pr-field__dot--dest"></span><div>${escapeHtml(r.dest_label || 'Destination')}
             <small>${r.distance_km ? `trajet ≈ ${formatKm(Number(r.distance_km))}` : ''}</small></div></div>
         </div>
-        ${r.comment ? `<p class="pr-hint">💬 ${escapeHtml(r.comment)}</p>` : ''}
+        ${r.comment ? `<p class="pr-hint pr-comment">${ICONS.chat}<span>${escapeHtml(r.comment)}</span></p>` : ''}
         ${offer ? `
           <div class="pr-hint" style="text-align:center">Offre envoyée : <strong>${formatPrice(r.my_offer_price)}</strong> · en attente du passager</div>
           <div class="pr-timer" data-expires="${r.my_offer_expires}"><div class="pr-timer__bar"></div></div>
@@ -445,7 +445,7 @@ function renderRide() {
   $('ride-route').innerHTML = `
     <div class="pr-route__row"><span class="pr-field__dot"></span><div>${escapeHtml(ride.pickup_label || 'Départ')}</div></div>
     <div class="pr-route__row"><span class="pr-field__dot pr-field__dot--dest"></span><div>${escapeHtml(ride.dest_label || 'Destination')}</div></div>`;
-  $('ride-comment').textContent = ride.comment ? `💬 ${ride.comment}` : '';
+  $('ride-comment').innerHTML = ride.comment ? `${ICONS.chat}<span>${escapeHtml(ride.comment)}</span>` : '';
   $('btn-call').href = `tel:${ride.passenger_id}`;
   $('btn-wa').href = waLink(ride.passenger_id, 'Bonjour, je suis votre chauffeur PicknRide.');
   const target = ride.status === 'in_progress'
@@ -560,7 +560,7 @@ async function openHistory() {
   const label = { completed: 'Terminée', cancelled: 'Annulée', expired: 'Expirée' };
   $('history-list').innerHTML = rows.length ? rows.map(r => `
     <li class="pr-list__item">
-      <span class="pr-list__icon">${VEHICLE_EMOJI[r.vehicle_type] || '🚗'}</span>
+      <span class="pr-list__icon">${VEHICLE_ICON[r.vehicle_type] || ICONS.car}</span>
       <div style="flex:1;min-width:0">
         <div class="pr-list__title">${escapeHtml(r.dest_label || 'Course')}</div>
         <div class="pr-list__sub">${new Date(r.created_at).toLocaleString('fr-FR', { dateStyle: 'short', timeStyle: 'short' })} · ${label[r.status] || r.status}</div>
@@ -576,7 +576,7 @@ function openProfile() {
   $('profile-rating').innerHTML = ratingHtml(driver.rating_avg, driver.rating_count);
   $('profile-error').textContent = '';
   const v = [
-    ['Véhicule', `${VEHICLE_EMOJI[driver.type_vehicule] || ''} ${[driver.marque, driver.modele].filter(Boolean).join(' ')}`],
+    ['Véhicule', `${VEHICLE_LABEL[driver.type_vehicule] || ''} · ${[driver.marque, driver.modele].filter(Boolean).join(' ')}`],
     ['Couleur', driver.couleur],
     ['Plaque', driver.immatriculation],
     ['Climatisation', driver.climatisation ? 'Oui' : 'Non'],

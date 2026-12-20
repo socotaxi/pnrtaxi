@@ -47,6 +47,12 @@
 
     /* Accroche */
     .hero { padding: 26px 0 8px; }
+    .hero-city svg, .pwa-install-feature svg { width: 15px; height: 15px; flex-shrink: 0; }
+    .pwa-install-feature { display: inline-flex; align-items: center; gap: 6px; }
+    .mode-icon svg { width: 26px; height: 26px; }
+    .mode-arrow svg { width: 20px; height: 20px; display: block; }
+    .perk-icon { display: inline-flex; width: 40px; height: 40px; border-radius: 12px; align-items: center; justify-content: center; background: var(--pr-brand-soft); color: var(--pr-brand); }
+    .perk-icon svg { width: 22px; height: 22px; }
     .hero-city {
       display: inline-flex; align-items: center; gap: 6px;
       font-size: 13px; font-weight: 700; color: var(--pr-brand);
@@ -106,10 +112,10 @@
     .mode--main { background: var(--pr-brand); }
     .mode-icon {
       width: 56px; height: 56px; border-radius: 18px; flex-shrink: 0;
-      display: flex; align-items: center; justify-content: center; font-size: 28px;
+      display: flex; align-items: center; justify-content: center; color: #fff;
       background: rgba(255,255,255,.16);
     }
-    .mode:not(.mode--main) .mode-icon { background: var(--pr-surface-2); }
+    .mode:not(.mode--main) .mode-icon { background: var(--pr-surface-2); color: var(--pr-brand); }
     .mode-text { flex: 1; min-width: 0; }
     .mode-title { font-size: 18px; font-weight: 800; }
     .mode-sub { font-size: 14px; margin-top: 3px; opacity: .85; }
@@ -130,7 +136,7 @@
     /* Atouts */
     .perks { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
     .perk { padding: 16px; border-radius: 20px; background: var(--pr-surface); }
-    .perk-icon { font-size: 24px; }
+    
     .perk strong { display: block; font-size: 15px; margin: 8px 0 3px; }
     .perk span { font-size: 13px; color: var(--pr-muted); line-height: 1.4; }
 
@@ -138,6 +144,10 @@
     .driver-band {
       margin-top: 34px; padding: 22px; border-radius: 24px;
       background: linear-gradient(135deg, #16485a 0%, #1c1f24 70%);
+    }
+    .launch-free {
+      display: inline-block; margin-bottom: 12px; padding: 7px 12px; border-radius: 999px;
+      background: #22c55e; color: #052e14; font-size: 13px; font-weight: 800;
     }
     .driver-band h2 { font-size: 24px; line-height: 1.15; font-weight: 800; margin: 0 0 10px; }
     .driver-band p { font-size: 15px; color: #c7d0da; line-height: 1.5; margin: 0 0 16px; }
@@ -218,7 +228,7 @@
   <main class="wrap">
 
     <section class="hero">
-      <span class="hero-city">📍 Pointe-Noire · Congo</span>
+      <span class="hero-city"><svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21s-7-6.2-7-11a7 7 0 1 1 14 0c0 4.8-7 11-7 11z"/><circle cx="12" cy="10" r="2.5"/></svg>Pointe-Noire · Congo</span>
       <h1>Votre prix.<br /><span>Votre chauffeur.</span></h1>
       <p>Dites où vous allez et combien vous voulez payer. Les chauffeurs proches acceptent ou vous font une offre : vous choisissez.</p>
 
@@ -237,7 +247,7 @@
         </div>
         <div class="offer">
           <div class="avatar">M</div>
-          <div class="offer-main"><div class="offer-name">Mireille · <span class="star">★</span> 4,8</div><div class="offer-meta">🏍️ Moto · 2 min</div></div>
+          <div class="offer-main"><div class="offer-name">Mireille · <span class="star">★</span> 4,8</div><div class="offer-meta">Moto · 2 min</div></div>
           <div class="offer-price">1 700</div><span class="offer-btn">Accepter</span>
         </div>
       </div>
@@ -246,14 +256,14 @@
     <h2 class="section-title">Que voulez-vous faire ?</h2>
     <div class="modes">
       <a class="mode mode--main" href="login.html" id="mode-passenger">
-        <span class="mode-icon">🙋</span>
+        <span class="mode-icon"><svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg></span>
         <span class="mode-text"><span class="mode-title">Commander une course</span><span class="mode-sub" style="display:block">Voiture ou moto, au prix que vous proposez</span></span>
-        <span class="mode-arrow">›</span>
+        <span class="mode-arrow"><svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 5 7 7-7 7"/></svg></span>
       </a>
       <a class="mode" href="driver-auth.html" id="mode-driver">
-        <span class="mode-icon">🚗</span>
+        <span class="mode-icon"><svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 16V11l2-5h10l2 5v5M5 16h14M5 16v2M19 16v2"/><circle cx="8" cy="13.5" r=".8"/><circle cx="16" cy="13.5" r=".8"/></svg></span>
         <span class="mode-text"><span class="mode-title">Devenir chauffeur</span><span class="mode-sub" style="display:block">Recevez des demandes, sans commission</span></span>
-        <span class="mode-arrow">›</span>
+        <span class="mode-arrow"><svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 5 7 7-7 7"/></svg></span>
       </a>
     </div>
 
@@ -266,13 +276,14 @@
 
     <h2 class="section-title">Pourquoi PicknRide</h2>
     <div class="perks">
-      <div class="perk"><span class="perk-icon">💬</span><strong>Vous négociez</strong><span>Pas de tarif imposé : le prix se décide entre vous et le chauffeur.</span></div>
-      <div class="perk"><span class="perk-icon">🏍️</span><strong>Voiture ou moto</strong><span>La moto pour aller vite et moins cher.</span></div>
-      <div class="perk"><span class="perk-icon">⭐</span><strong>Chauffeurs notés</strong><span>Chaque course est notée par le passager et le chauffeur.</span></div>
-      <div class="perk"><span class="perk-icon">🛡️</span><strong>Plaque affichée</strong><span>Vérifiez le véhicule avant de monter.</span></div>
+      <div class="perk"><span class="perk-icon"><svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12V4h8l10 10-8 8L3 12z"/><circle cx="7.5" cy="8.5" r="1.5"/></svg></span><strong>Vous négociez</strong><span>Pas de tarif imposé : le prix se décide entre vous et le chauffeur.</span></div>
+      <div class="perk"><span class="perk-icon"><svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="5.5" cy="16.5" r="3"/><circle cx="18.5" cy="16.5" r="3"/><path d="M5.5 16.5 9 10h5l2.5 6.5M9 10 7.5 7H5M14 10l1.5-3H18"/></svg></span><strong>Voiture ou moto</strong><span>La moto pour aller vite et moins cher.</span></div>
+      <div class="perk"><span class="perk-icon"><svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m12 3 2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1L3.2 9.5l6.1-.9z"/></svg></span><strong>Chauffeurs notés</strong><span>Chaque course est notée par le passager et le chauffeur.</span></div>
+      <div class="perk"><span class="perk-icon"><svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3 4 6v6c0 5 3.5 8 8 9 4.5-1 8-4 8-9V6l-8-3z"/><path d="m9 12 2 2 4-4"/></svg></span><strong>Plaque affichée</strong><span>Vérifiez le véhicule avant de monter.</span></div>
     </div>
 
     <section class="driver-band">
+      <span class="launch-free pr-hidden" id="launch-free"></span>
       <h2>Chauffeur ? Gardez 100 % de vos courses.</h2>
       <p>Vous voyez les demandes autour de vous et vous choisissez celles qui vous arrangent, au prix proposé ou avec votre contre-offre.</p>
       <ul>
@@ -313,10 +324,10 @@
       </div>
 
       <div class="pwa-install-features">
-        <span class="pwa-install-feature">⚡ Rapide</span>
-        <span class="pwa-install-feature">📶 Hors-ligne</span>
-        <span class="pwa-install-feature">📍 GPS intégré</span>
-        <span class="pwa-install-feature">🔔 Notifications</span>
+        <span class="pwa-install-feature"><svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M13 2 4 14h7l-1 8 9-12h-7z"/></svg>Rapide</span>
+        <span class="pwa-install-feature"><svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2 8.8a15 15 0 0 1 20 0M5 12.5a10 10 0 0 1 14 0M8.5 16a5 5 0 0 1 7 0M12 19.5h.01"/></svg>Hors-ligne</span>
+        <span class="pwa-install-feature"><svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21s-7-6.2-7-11a7 7 0 1 1 14 0c0 4.8-7 11-7 11z"/><circle cx="12" cy="10" r="2.5"/></svg>GPS intégré</span>
+        <span class="pwa-install-feature"><svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 16v-5a6 6 0 0 1 12 0v5l2 2H4l2-2zM10 21h4"/></svg>Notifications</span>
       </div>
 
       <div class="pwa-install-actions">

@@ -876,8 +876,8 @@
 
         <div class="config-row">
           <div>
-            <div class="config-row-label">Période d'essai gratuite</div>
-            <div class="config-row-sub">Les nouveaux chauffeurs bénéficient d'un accès gratuit</div>
+            <div class="config-row-label">Gratuité chauffeurs</div>
+            <div class="config-row-sub">Désactivée : plus aucun accès gratuit, tous les chauffeurs paient</div>
           </div>
           <label class="toggle-switch">
             <input type="checkbox" id="cfg-gratuite" />
@@ -887,8 +887,18 @@
 
         <div class="config-row">
           <div>
-            <div class="config-row-label">Durée de la période gratuite</div>
-            <div class="config-row-sub">En mois, pour chaque nouveau chauffeur</div>
+            <div class="config-row-label">Fin du lancement gratuit</div>
+            <div class="config-row-sub">Gratuit pour tous les chauffeurs jusqu'à cette date (incluse). Repoussez-la si besoin.</div>
+          </div>
+          <div style="display:flex;align-items:center">
+            <input type="date" id="cfg-fin" class="config-input" style="width:auto" />
+          </div>
+        </div>
+
+        <div class="config-row">
+          <div>
+            <div class="config-row-label">Mois de bienvenue</div>
+            <div class="config-row-sub">Minimum de gratuité pour chaque nouveau chauffeur, même inscrit tard</div>
           </div>
           <div style="display:flex;align-items:center">
             <input type="number" id="cfg-duree" class="config-input" min="1" max="12" value="1" />

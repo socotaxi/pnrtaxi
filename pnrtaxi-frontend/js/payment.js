@@ -134,9 +134,9 @@ export async function initPaymentModal(driverId, supabase, onSuccess) {
         if (newRow.statut === 'actif') {
           // Accès validé par l'admin → son + notification + rafraîchissement
           playBeep();
-          showAccessToast('✅ Votre accès a été activé ! Vous pouvez vous mettre en service.');
+          showAccessToast('Votre accès a été activé. Vous pouvez vous mettre en service.');
         } else if (newRow.statut === 'expire') {
-          showAccessToast('⚠️ Votre accès a expiré. Renouvelez votre abonnement.');
+          showAccessToast('Votre accès a expiré. Renouvelez votre abonnement.');
         }
 
         if (onSuccess) onSuccess();

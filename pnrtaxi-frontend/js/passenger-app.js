@@ -18,7 +18,7 @@ import {
 } from './rides-api.js';
 import {
   escapeHtml, avatarHtml, formatPrice, formatKm, ratingHtml, waLink, toast, beep,
-  setupDrawer, ICONS, VEHICLE_LABEL, VEHICLE_EMOJI,
+  setupDrawer, ICONS, VEHICLE_LABEL, VEHICLE_ICON,
 } from './ui.js';
 
 // ── État ─────────────────────────────────────────────────────
@@ -144,7 +144,7 @@ async function loadNearbyDrivers() {
   (data || []).forEach(d => {
     if (ride && ride.driver_id === d.id) return;
     seen.add(d.id);
-    const icon = divIcon('pr-marker-vehicle', VEHICLE_EMOJI[d.type_vehicule] || '🚗', 34);
+    const icon = divIcon('pr-marker-vehicle', VEHICLE_ICON[d.type_vehicule] || ICONS.car, 34);
     if (nearbyMarkers.has(d.id)) nearbyMarkers.get(d.id).setLatLng([d.lat, d.lng]);
     else nearbyMarkers.set(d.id, L.marker([d.lat, d.lng], { icon, interactive: false }).addTo(map));
   });
@@ -223,7 +223,7 @@ function initForm() {
 }
 
 function openForm() {
-  $('form-title').textContent = `${VEHICLE_EMOJI[vehicleType]} Où et pour combien ?`;
+  $('form-title').textContent = `Où et pour combien ? · ${VEHICLE_LABEL[vehicleType]}`;
   $('form-error').textContent = '';
   showView('form');
 }
@@ -384,7 +384,7 @@ async function refreshOffers() {
           <div class="pr-avatar">${avatarHtml(d.photo, d.prenom)}</div>
           <div class="pr-person__main">
             <div class="pr-person__name">${escapeHtml(d.prenom || 'Chauffeur')} · ${ratingHtml(d.rating_avg, d.rating_count)}</div>
-            <div class="pr-person__meta">${escapeHtml(car)}${d.climatisation ? ' · ❄️ Clim' : ''}</div>
+            <div class="pr-person__meta">${escapeHtml(car)}${d.climatisation ? ' · Climatisé' : ''}</div>
             ${eta != null ? `<div class="pr-person__meta">Arrive dans ~${eta} min</div>` : ''}
           </div>
           <div class="pr-person__price">
@@ -476,7 +476,7 @@ function renderRide() {
 
 function showDriverOnMap(d) {
   if (!d?.lat) return;
-  const icon = divIcon('pr-marker-vehicle', VEHICLE_EMOJI[d.type_vehicule] || '🚗', 34);
+  const icon = divIcon('pr-marker-vehicle', VEHICLE_ICON[d.type_vehicule] || ICONS.car, 34);
   if (!driverMarker) driverMarker = L.marker([d.lat, d.lng], { icon }).addTo(map);
   else driverMarker.setLatLng([d.lat, d.lng]);
   if (nearbyMarkers.has(d.id)) { map.removeLayer(nearbyMarkers.get(d.id)); nearbyMarkers.delete(d.id); }
@@ -606,7 +606,7 @@ async function openHistory() {
   const label = { completed: 'Terminée', cancelled: 'Annulée', expired: 'Sans réponse' };
   $('history-list').innerHTML = rows.length ? rows.map(r => `
     <li class="pr-list__item">
-      <span class="pr-list__icon">${r.vehicle_type === 'moto' ? '🏍️' : '🚗'}</span>
+      <span class="pr-list__icon">${VEHICLE_ICON[r.vehicle_type] || ICONS.car}</span>
       <div style="flex:1;min-width:0">
         <div class="pr-list__title">${escapeHtml(r.dest_label || 'Course')}</div>
         <div class="pr-list__sub">${new Date(r.created_at).toLocaleString('fr-FR', { dateStyle: 'short', timeStyle: 'short' })} · ${label[r.status] || r.status}</div>

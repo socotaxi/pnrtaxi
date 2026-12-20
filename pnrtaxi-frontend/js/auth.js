@@ -349,13 +349,13 @@ export async function initAuth(onComplete) {
       selectedRole = 'passenger';
       rolePassenger.classList.add('active');
       roleDriver.classList.remove('active');
-      btnStart.textContent = 'Commencer 🚖';
+      btnStart.textContent = 'Commencer';
     });
     roleDriver.addEventListener('click', () => {
       selectedRole = 'driver';
       roleDriver.classList.add('active');
       rolePassenger.classList.remove('active');
-      btnStart.textContent = 'Continuer →';
+      btnStart.textContent = 'Continuer';
     });
   }
 
@@ -415,11 +415,11 @@ export async function initAuth(onComplete) {
         hint.textContent = '✓ Longueur suffisante';
       } else {
         hint.className = 'pw-hint error';
-        hint.textContent = '🔒 Minimum 8 caractères (' + pw.length + '/8)';
+        hint.textContent = 'Minimum 8 caractères (' + pw.length + '/8)';
       }
     } else if (hint) {
       hint.className = 'pw-hint';
-      hint.textContent = '🔒 Minimum 8 caractères';
+      hint.textContent = 'Minimum 8 caractères';
     }
 
     // Indicateur visuel si les mots de passe ne correspondent pas
@@ -487,7 +487,7 @@ export async function initAuth(onComplete) {
     } catch (err) {
       const msg = err?.message || 'Erreur lors de l\'inscription. Réessayez.';
       showAuthError('name-error', msg);
-      setLoading(btnStart, false, selectedRole === 'driver' ? 'Continuer →' : 'Commencer 🚖');
+      setLoading(btnStart, false, selectedRole === 'driver' ? 'Continuer' : 'Commencer');
     }
   });
 }

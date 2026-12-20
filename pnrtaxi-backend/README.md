@@ -52,7 +52,7 @@ Chaque évolution future de la base sera un nouveau fichier numéroté
 Garde-fous côté serveur :
 - un chauffeur ne peut pas se mettre « disponible » sans accès valide ;
 - le montant d'une demande de paiement doit correspondre au tarif configuré ;
-- la période gratuite est créée par le serveur (durée lue dans `app_config`).
+- la gratuité est créée par le serveur : gratuit pour tous jusqu'à la fin du lancement (`gratuite_fin`), puis un mois de bienvenue pour les nouveaux chauffeurs (`gratuite_duree_mois`) — migration 003_gratuite_lancement).
 
 ## Photos
 

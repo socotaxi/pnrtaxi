@@ -90,7 +90,7 @@ body.pr-app button { font-family: inherit; }
   width: 34px; height: 34px; border-radius: 50%;
   background: var(--pr-surface); border: 2px solid var(--pr-brand);
   display: flex; align-items: center; justify-content: center;
-  font-size: 18px; box-shadow: 0 4px 12px rgba(0,0,0,.5);
+  color: var(--pr-brand); box-shadow: 0 4px 12px rgba(0,0,0,.5);
 }
 
 /* ── Boutons ronds flottants ───────────────────────────────── */
@@ -208,7 +208,7 @@ body.pr-app button { font-family: inherit; }
   font-size: 15px; font-weight: 700;
   cursor: pointer;
 }
-.pr-tab span { font-size: 20px; }
+.pr-tab svg { width: 22px; height: 22px; color: var(--pr-brand); }
 .pr-tab.is-active { border-color: var(--pr-brand); background: var(--pr-brand-soft); }
 
 /* Champs */
@@ -451,3 +451,15 @@ body.pr-app button { font-family: inherit; }
 .pr-field select option, .pr-field select optgroup { background: var(--pr-surface); color: var(--pr-text); }
 .pr-field select:invalid, .pr-field select.is-empty { color: var(--pr-muted); font-weight: 400; }
 .pr-field--sub { margin-left: 24px; }
+
+/* Icônes au trait */
+.pr-marker-vehicle svg { width: 18px; height: 18px; }
+.pr-avatar--icon { color: var(--pr-brand); background: var(--pr-brand-soft); }
+.pr-avatar--icon svg { width: 22px; height: 22px; }
+.pr-comment { display: flex; gap: 8px; align-items: flex-start; }
+.pr-comment svg { width: 16px; height: 16px; flex-shrink: 0; margin-top: 1px; }
+.pr-title-icon { display: flex; align-items: center; gap: 8px; }
+.pr-title-icon svg { width: 18px; height: 18px; color: var(--pr-brand); }
+.pay-plan-icon svg { width: 26px; height: 26px; color: var(--pr-brand); }
+.pending-icon svg { width: 44px; height: 44px; color: var(--pr-brand); }
+.rating-modal-icon svg { width: 40px; height: 40px; color: #fbbf24; }

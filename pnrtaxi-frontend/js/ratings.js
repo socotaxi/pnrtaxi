@@ -73,7 +73,7 @@ function ensureModal() {
 
   overlay.innerHTML = `
     <div class="rating-modal-card">
-      <div class="rating-modal-icon" id="rmt-icon">⭐</div>
+      <div class="rating-modal-icon" id="rmt-icon"><svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m12 3 2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1L3.2 9.5l6.1-.9z"/></svg></div>
       <h3 class="rating-modal-title" id="rmt-title">Notez votre trajet</h3>
       <p  class="rating-modal-sub"   id="rmt-sub"></p>
       <div class="rating-stars" id="rmt-stars" role="group" aria-label="Note de 1 à 5">

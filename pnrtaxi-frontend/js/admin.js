@@ -270,11 +270,13 @@ async function loadConfig() {
 
   var gratuiteEl = document.getElementById('cfg-gratuite');
   var dureeEl    = document.getElementById('cfg-duree');
+  var finEl      = document.getElementById('cfg-fin');
   var journeeEl  = document.getElementById('cfg-journee');
   var semaineEl  = document.getElementById('cfg-semaine');
 
   if (gratuiteEl) gratuiteEl.checked = cfg.gratuite_active === 'true';
   if (dureeEl)    dureeEl.value      = cfg.gratuite_duree_mois || '1';
+  if (finEl)      finEl.value        = cfg.gratuite_fin || '';
   if (journeeEl)  journeeEl.value    = cfg.tarif_journee || '500';
   if (semaineEl)  semaineEl.value    = cfg.tarif_semaine || '1000';
 }
@@ -292,6 +294,7 @@ function setupConfigSave() {
     var updatesObj = {
       gratuite_active:     document.getElementById('cfg-gratuite')?.checked ? 'true' : 'false',
       gratuite_duree_mois: document.getElementById('cfg-duree')?.value || '1',
+      gratuite_fin:        document.getElementById('cfg-fin')?.value || '',
       tarif_journee:       document.getElementById('cfg-journee')?.value || '500',
       tarif_semaine:       document.getElementById('cfg-semaine')?.value || '1000',
     };
@@ -311,19 +314,14 @@ function setupConfigSave() {
     btn.textContent = 'Enregistrer la configuration';
 
     if (ok) {
-      // Mettre à jour les lignes driver_access de type gratuit encore actives
-      // pour qu'elles respectent la nouvelle durée
-      var newMois = parseInt(updatesObj.gratuite_duree_mois, 10) || 1;
-      var now     = new Date();
-      var newExp  = new Date(now);
-      newExp.setMonth(newExp.getMonth() + newMois);
-
-      await sb
-        .from('driver_access')
-        .update({ date_expiration: newExp.toISOString() })
-        .eq('type', 'gratuit')
-        .eq('statut', 'actif')
-        .gt('date_expiration', now.toISOString()); // uniquement les non expirés
+      // Fin du lancement ou mois de bienvenue changés : le serveur
+      // recalcule la fin des accès gratuits automatiques en cours
+      var prev = appConfig || {};
+      if (String(prev.gratuite_duree_mois || '1') !== String(updatesObj.gratuite_duree_mois)
+          || String(prev.gratuite_fin || '') !== String(updatesObj.gratuite_fin)) {
+        var recompute = await sb.rpc('recompute_free_access');
+        if (recompute.error) console.error('recompute_free_access error:', recompute.error);
+      }
 
       // Mettre à jour appConfig en mémoire
       appConfig = Object.assign(appConfig || {}, savedCfg);

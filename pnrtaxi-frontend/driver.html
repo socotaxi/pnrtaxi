@@ -42,7 +42,7 @@
 
   <!-- Position de test : visible seulement hors de Pointe-Noire -->
   <div class="pr-card pr-hidden" id="sim-card" style="margin-bottom:12px">
-    <div class="pr-person__name">🧪 Position de test</div>
+    <div class="pr-person__name pr-title-icon"><span data-icon="target"></span>Position de test</div>
     <p class="pr-hint" style="margin:4px 0 8px"><span id="sim-reason"></span> Choisissez le quartier où vous vous placez pour tester.</p>
     <div class="pr-field" style="margin:0;background:var(--pr-surface-2)">
       <span class="pr-field__dot"></span>
@@ -77,7 +77,7 @@
     <div class="pr-card" style="margin-top:12px">
       <div class="pr-person" id="ride-passenger"></div>
       <div class="pr-route" id="ride-route"></div>
-      <p class="pr-hint" id="ride-comment"></p>
+      <p class="pr-hint pr-comment" id="ride-comment"></p>
       <div class="pr-btn-row">
         <a class="pr-btn pr-btn--ghost" id="btn-call" href="#">Appeler</a>
         <a class="pr-btn pr-btn--ghost" id="btn-wa" href="#" target="_blank" rel="noopener">WhatsApp</a>
@@ -179,12 +179,12 @@
     <div class="pay-section-label">Choisissez votre formule</div>
     <div class="pay-plan-grid">
       <button class="pay-plan-btn active" data-plan="journee">
-        <span class="pay-plan-icon">☀️</span>
+        <span class="pay-plan-icon"><span data-icon="sun"></span></span>
         <span class="pay-plan-name">Journée</span>
         <span class="pay-plan-price">500 FCFA</span>
       </button>
       <button class="pay-plan-btn" data-plan="semaine">
-        <span class="pay-plan-icon">📅</span>
+        <span class="pay-plan-icon"><span data-icon="calendar"></span></span>
         <span class="pay-plan-name">Semaine</span>
         <span class="pay-plan-price">1 000 FCFA</span>
       </button>
@@ -284,7 +284,7 @@
 <!-- MODAL ACCÈS EN ATTENTE -->
 <div class="pay-overlay" id="pending-overlay" aria-hidden="true">
   <div class="pay-sheet pay-sheet--center" role="dialog">
-    <div class="pending-icon">⏳</div>
+    <div class="pending-icon"><span data-icon="clock"></span></div>
     <h2 class="pending-title">Demande envoyée</h2>
     <p class="pending-text">
       Votre demande de paiement est en cours de vérification.<br>
