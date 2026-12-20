@@ -2,86 +2,300 @@
 <html lang="fr">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <meta name="theme-color" content="#1A9BC5" />
-  <meta name="description" content="PicknRide — Trouvez votre taxi instantanément à Pointe-Noire, Congo" />
-  <title>PicknRide — Pick aNd Ride</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#121417" />
+  <meta name="description" content="PicknRide — À Pointe-Noire, proposez le prix de votre course en voiture ou en moto et choisissez votre chauffeur." />
+  <title>PicknRide — Votre prix, votre chauffeur</title>
 
-  <!-- Favicon & icônes -->
   <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png" />
   <link rel="apple-touch-icon" sizes="192x192" href="icons/icon-192.png" />
-
-  <!-- PWA -->
   <link rel="manifest" href="manifest.json" />
-
-  <!-- iOS PWA -->
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="apple-mobile-web-app-title" content="PicknRide" />
 
-  <link rel="stylesheet" href="css/landing.css" />
-
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" />
+  <link rel="stylesheet" href="css/app.css" />
   <script src="js/sw-register.js"></script>
+
+  <style>
+    *, *::before, *::after { box-sizing: border-box; }
+    html { overflow-y: auto; overflow-x: hidden; height: auto; }
+    body {
+      margin: 0; background: var(--pr-bg); color: var(--pr-text);
+      font-family: 'Inter', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+      -webkit-tap-highlight-color: transparent;
+    }
+    a { color: inherit; }
+    .wrap { max-width: 520px; margin: 0 auto; padding: 0 20px; }
+
+    /* Barre du haut */
+    .top {
+      position: sticky; top: 0; z-index: 20;
+      background: rgba(18,20,23,.88); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
+      padding-top: var(--pr-safe-t);
+    }
+    .top .wrap { display: flex; align-items: center; justify-content: space-between; height: 64px; }
+    .brand { display: flex; align-items: center; gap: 10px; text-decoration: none; font-weight: 800; font-size: 18px; }
+    .brand img { width: 36px; height: 36px; border-radius: 10px; }
+    .top-link {
+      text-decoration: none; font-weight: 700; font-size: 14px;
+      padding: 10px 16px; border-radius: 999px; background: var(--pr-surface);
+    }
+
+    /* Accroche */
+    .hero { padding: 26px 0 8px; }
+    .hero-city {
+      display: inline-flex; align-items: center; gap: 6px;
+      font-size: 13px; font-weight: 700; color: var(--pr-brand);
+      background: var(--pr-brand-soft); padding: 6px 12px; border-radius: 999px;
+    }
+    .hero h1 { font-size: 40px; line-height: 1.05; font-weight: 800; letter-spacing: -.02em; margin: 16px 0 12px; }
+    .hero h1 span { color: var(--pr-brand); }
+    .hero p { font-size: 16px; line-height: 1.5; color: var(--pr-muted); margin: 0; }
+
+    /* Visuel : une demande et des offres (illustration PicknRide) */
+    .demo { position: relative; margin: 26px 0 6px; padding: 16px; border-radius: 24px; background: var(--pr-surface); overflow: hidden; }
+    .demo::before {
+      content: ''; position: absolute; inset: 0;
+      background: radial-gradient(circle at 85% 0%, rgba(26,155,197,.25), transparent 55%);
+      pointer-events: none;
+    }
+    .demo-req { position: relative; display: flex; align-items: center; gap: 12px; padding-bottom: 14px; border-bottom: 1px solid var(--pr-line); }
+    .demo-route { flex: 1; min-width: 0; font-size: 14px; }
+    .demo-route div { display: flex; align-items: center; gap: 8px; padding: 2px 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .dot { width: 10px; height: 10px; border-radius: 50%; background: var(--pr-brand); flex-shrink: 0; }
+    .dot--dest { border-radius: 3px; background: #fff; }
+    .demo-price { text-align: right; }
+    .demo-price strong { display: block; font-size: 22px; font-weight: 800; }
+    .demo-price span { font-size: 12px; color: var(--pr-muted); }
+    .offer {
+      position: relative; display: flex; align-items: center; gap: 12px;
+      margin-top: 12px; padding: 12px; border-radius: 16px; background: var(--pr-surface-2);
+      animation: rise .5s ease both;
+    }
+    .offer:nth-child(3) { animation-delay: .35s; }
+    .offer:nth-child(4) { animation-delay: .7s; }
+    .avatar {
+      width: 42px; height: 42px; border-radius: 50%; flex-shrink: 0;
+      display: flex; align-items: center; justify-content: center; font-weight: 800;
+      background: var(--pr-surface-3);
+    }
+    .offer-main { flex: 1; min-width: 0; }
+    .offer-name { font-weight: 700; font-size: 15px; }
+    .offer-meta { font-size: 12px; color: var(--pr-muted); margin-top: 2px; }
+    .offer-price { font-weight: 800; font-size: 16px; text-align: right; }
+    .offer-btn {
+      margin-left: 6px; padding: 9px 12px; border-radius: 12px;
+      background: var(--pr-brand); color: #fff; font-size: 13px; font-weight: 800;
+    }
+    .star { color: #fbbf24; }
+    @keyframes rise { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
+
+    /* Choix du mode */
+    .section-title { font-size: 22px; font-weight: 800; margin: 34px 0 14px; letter-spacing: -.01em; }
+    .modes { display: grid; gap: 12px; }
+    .mode {
+      display: flex; align-items: center; gap: 16px; text-decoration: none;
+      padding: 18px; border-radius: 22px; background: var(--pr-surface);
+      border: 2px solid transparent; transition: border-color .15s, transform .1s;
+    }
+    .mode:active { transform: scale(.98); }
+    .mode--main { background: var(--pr-brand); }
+    .mode-icon {
+      width: 56px; height: 56px; border-radius: 18px; flex-shrink: 0;
+      display: flex; align-items: center; justify-content: center; font-size: 28px;
+      background: rgba(255,255,255,.16);
+    }
+    .mode:not(.mode--main) .mode-icon { background: var(--pr-surface-2); }
+    .mode-text { flex: 1; min-width: 0; }
+    .mode-title { font-size: 18px; font-weight: 800; }
+    .mode-sub { font-size: 14px; margin-top: 3px; opacity: .85; }
+    .mode:not(.mode--main) .mode-sub { color: var(--pr-muted); opacity: 1; }
+    .mode-arrow { font-size: 22px; opacity: .8; }
+
+    /* Étapes */
+    .steps { display: grid; gap: 10px; }
+    .step { display: flex; gap: 14px; align-items: flex-start; padding: 16px; border-radius: 20px; background: var(--pr-surface); }
+    .step-num {
+      width: 34px; height: 34px; border-radius: 50%; flex-shrink: 0;
+      display: flex; align-items: center; justify-content: center;
+      background: var(--pr-brand-soft); color: var(--pr-brand); font-weight: 800;
+    }
+    .step strong { display: block; font-size: 16px; margin-bottom: 3px; }
+    .step span { font-size: 14px; color: var(--pr-muted); line-height: 1.45; }
+
+    /* Atouts */
+    .perks { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    .perk { padding: 16px; border-radius: 20px; background: var(--pr-surface); }
+    .perk-icon { font-size: 24px; }
+    .perk strong { display: block; font-size: 15px; margin: 8px 0 3px; }
+    .perk span { font-size: 13px; color: var(--pr-muted); line-height: 1.4; }
+
+    /* Encart chauffeurs */
+    .driver-band {
+      margin-top: 34px; padding: 22px; border-radius: 24px;
+      background: linear-gradient(135deg, #16485a 0%, #1c1f24 70%);
+    }
+    .driver-band h2 { font-size: 24px; line-height: 1.15; font-weight: 800; margin: 0 0 10px; }
+    .driver-band p { font-size: 15px; color: #c7d0da; line-height: 1.5; margin: 0 0 16px; }
+    .driver-band ul { list-style: none; padding: 0; margin: 0 0 18px; display: grid; gap: 8px; font-size: 14px; }
+    .driver-band li::before { content: '✓'; color: var(--pr-brand); font-weight: 800; margin-right: 8px; }
+    .btn {
+      display: block; text-align: center; text-decoration: none;
+      padding: 17px; border-radius: 18px; font-weight: 800; font-size: 16px;
+      background: var(--pr-brand); color: #fff;
+    }
+    .btn--light { background: #fff; color: #121417; }
+
+    /* Pied de page */
+    footer { margin-top: 34px; padding: 22px 0 calc(110px + var(--pr-safe-b)); border-top: 1px solid var(--pr-line); }
+    footer .wrap { display: flex; flex-wrap: wrap; gap: 14px; justify-content: space-between; font-size: 13px; color: var(--pr-muted); }
+    footer a { color: var(--pr-muted); }
+
+    /* Bouton fixe en bas (mobile) */
+    .sticky-cta {
+      position: fixed; left: 0; right: 0; bottom: 0; z-index: 30;
+      padding: 12px 20px calc(14px + var(--pr-safe-b));
+      background: linear-gradient(to top, var(--pr-bg) 70%, rgba(18,20,23,0));
+    }
+    .sticky-cta .btn { max-width: 480px; margin: 0 auto; }
+
+    @media (min-width: 900px) {
+      .hero h1 { font-size: 52px; }
+      .wrap { max-width: 640px; }
+    }
+
+    /* Fenêtres d'installation (thème sombre) */
+    .pwa-install-overlay {
+      position: fixed; inset: 0; z-index: 100; display: flex; align-items: flex-end;
+      background: rgba(0,0,0,0); pointer-events: none; transition: background .3s;
+    }
+    .pwa-install-overlay.visible { background: rgba(0,0,0,.6); pointer-events: auto; }
+    .pwa-install-card {
+      width: 100%; background: var(--pr-surface); border-radius: 24px 24px 0 0;
+      padding: 10px 20px calc(22px + var(--pr-safe-b));
+      transform: translateY(100%); transition: transform .32s cubic-bezier(.32,.72,0,1);
+    }
+    .pwa-install-overlay.visible .pwa-install-card { transform: none; }
+    .pwa-install-handle { width: 40px; height: 4px; border-radius: 2px; background: var(--pr-surface-3); margin: 4px auto 16px; }
+    .pwa-install-header { display: flex; align-items: center; gap: 14px; margin-bottom: 14px; }
+    .pwa-install-icon { width: 56px; height: 56px; border-radius: 16px; }
+    .pwa-install-info h2 { margin: 0 0 4px; font-size: 18px; font-weight: 800; }
+    .pwa-install-info p { margin: 0; font-size: 14px; color: var(--pr-muted); }
+    .pwa-install-features { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 16px; }
+    .pwa-install-feature { font-size: 13px; padding: 6px 10px; border-radius: 999px; background: var(--pr-surface-2); }
+    .pwa-install-actions { display: grid; gap: 8px; }
+    .pwa-install-btn {
+      border: none; border-radius: 16px; padding: 16px; cursor: pointer;
+      background: var(--pr-brand); color: #fff; font: 800 16px Inter, sans-serif;
+    }
+    .pwa-install-dismiss {
+      border: none; background: none; color: var(--pr-muted); padding: 12px; cursor: pointer;
+      font: 600 15px Inter, sans-serif;
+    }
+    .pwa-ios-steps { display: grid; gap: 10px; margin-bottom: 16px; }
+    .pwa-ios-step { display: flex; align-items: center; gap: 12px; font-size: 14px; }
+    .pwa-ios-step-num {
+      width: 28px; height: 28px; border-radius: 50%; flex-shrink: 0;
+      display: flex; align-items: center; justify-content: center;
+      background: var(--pr-brand-soft); color: var(--pr-brand); font-weight: 800;
+    }
+    .pwa-ios-step-text strong { color: var(--pr-brand); }
+  </style>
 </head>
 <body>
 
-  <!-- ── Navigation ── -->
-  <nav class="ln-nav">
-    <div class="ln-nav-inner">
-      <a class="ln-logo" href="index.html">
-        <img src="icons/icon-192.png" alt="PicknRide" class="ln-logo-img" />
+  <header class="top">
+    <div class="wrap">
+      <a class="brand" href="index.html"><img src="icons/icon-192.png" alt="" />PicknRide</a>
+      <a class="top-link" href="login.html" id="top-link">Connexion</a>
+    </div>
+  </header>
+
+  <main class="wrap">
+
+    <section class="hero">
+      <span class="hero-city">📍 Pointe-Noire · Congo</span>
+      <h1>Votre prix.<br /><span>Votre chauffeur.</span></h1>
+      <p>Dites où vous allez et combien vous voulez payer. Les chauffeurs proches acceptent ou vous font une offre : vous choisissez.</p>
+
+      <div class="demo" aria-hidden="true">
+        <div class="demo-req">
+          <div class="demo-route">
+            <div><span class="dot"></span>Loandjili — près de la pharmacie</div>
+            <div><span class="dot dot--dest"></span>Grand Marché</div>
+          </div>
+          <div class="demo-price"><strong>1 500</strong><span>FCFA proposés</span></div>
+        </div>
+        <div class="offer">
+          <div class="avatar">J</div>
+          <div class="offer-main"><div class="offer-name">Jean · <span class="star">★</span> 4,9</div><div class="offer-meta">Toyota Corolla · 4 min</div></div>
+          <div class="offer-price">1 500</div><span class="offer-btn">Accepter</span>
+        </div>
+        <div class="offer">
+          <div class="avatar">M</div>
+          <div class="offer-main"><div class="offer-name">Mireille · <span class="star">★</span> 4,8</div><div class="offer-meta">🏍️ Moto · 2 min</div></div>
+          <div class="offer-price">1 700</div><span class="offer-btn">Accepter</span>
+        </div>
+      </div>
+    </section>
+
+    <h2 class="section-title">Que voulez-vous faire ?</h2>
+    <div class="modes">
+      <a class="mode mode--main" href="login.html" id="mode-passenger">
+        <span class="mode-icon">🙋</span>
+        <span class="mode-text"><span class="mode-title">Commander une course</span><span class="mode-sub" style="display:block">Voiture ou moto, au prix que vous proposez</span></span>
+        <span class="mode-arrow">›</span>
       </a>
-      <div class="ln-nav-links">
-        <a href="login.html" class="ln-nav-cta">Connexion</a>
-      </div>
+      <a class="mode" href="driver-auth.html" id="mode-driver">
+        <span class="mode-icon">🚗</span>
+        <span class="mode-text"><span class="mode-title">Devenir chauffeur</span><span class="mode-sub" style="display:block">Recevez des demandes, sans commission</span></span>
+        <span class="mode-arrow">›</span>
+      </a>
     </div>
-  </nav>
 
-  <!-- ── Hero ── -->
-  <section class="ln-hero">
-    <div class="ln-hero-inner">
-      <span class="ln-hero-icon">🚖</span>
-      <h1 class="ln-hero-title">Votre taxi près de chez vous</h1>
-      <p class="ln-hero-subtitle">Trouvez un chauffeur disponible en quelques clics !</p>
-      <div class="ln-hero-actions">
-        <a href="login.html?m=signup" class="ln-btn-primary">+ Commencer / Connexion</a>
-      </div>
-<div class="ln-hero-badge">📍 Pointe-Noire · Congo</div>
+    <h2 class="section-title">Comment ça marche</h2>
+    <div class="steps">
+      <div class="step"><span class="step-num">1</span><div><strong>Indiquez où vous allez</strong><span>Le quartier et un repère connu : « derrière le marché », « devant l'église »…</span></div></div>
+      <div class="step"><span class="step-num">2</span><div><strong>Proposez votre prix</strong><span>L'application vous conseille un prix juste. Vous pouvez le changer.</span></div></div>
+      <div class="step"><span class="step-num">3</span><div><strong>Choisissez votre chauffeur</strong><span>Comparez les offres, la note et le véhicule, puis acceptez celle qui vous convient.</span></div></div>
     </div>
-  </section>
 
-  <!-- ── Bottom Nav ── -->
-  <nav class="ln-bottom-nav">
+    <h2 class="section-title">Pourquoi PicknRide</h2>
+    <div class="perks">
+      <div class="perk"><span class="perk-icon">💬</span><strong>Vous négociez</strong><span>Pas de tarif imposé : le prix se décide entre vous et le chauffeur.</span></div>
+      <div class="perk"><span class="perk-icon">🏍️</span><strong>Voiture ou moto</strong><span>La moto pour aller vite et moins cher.</span></div>
+      <div class="perk"><span class="perk-icon">⭐</span><strong>Chauffeurs notés</strong><span>Chaque course est notée par le passager et le chauffeur.</span></div>
+      <div class="perk"><span class="perk-icon">🛡️</span><strong>Plaque affichée</strong><span>Vérifiez le véhicule avant de monter.</span></div>
+    </div>
 
-    <!-- Accueil (actif) -->
-    <a href="index.html" class="ln-bottom-nav-item active">
-      <svg xmlns="http://www.w3.org/2000/svg" class="ln-bottom-nav-svg" fill="currentColor" viewBox="0 0 24 24">
-        <path d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6"/>
-      </svg>
-      <span>Accueil</span>
-    </a>
+    <section class="driver-band">
+      <h2>Chauffeur ? Gardez 100 % de vos courses.</h2>
+      <p>Vous voyez les demandes autour de vous et vous choisissez celles qui vous arrangent, au prix proposé ou avec votre contre-offre.</p>
+      <ul>
+        <li>Aucune commission sur vos courses</li>
+        <li>Abonnement à la journée ou à la semaine</li>
+        <li>Paiement par MTN Money ou Airtel Money</li>
+        <li>Voiture ou moto</li>
+      </ul>
+      <a class="btn btn--light" href="driver-auth.html">Je m'inscris comme chauffeur</a>
+    </section>
 
-    <!-- Connexion -->
-    <a href="login.html" class="ln-bottom-nav-item">
-      <svg xmlns="http://www.w3.org/2000/svg" class="ln-bottom-nav-svg" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8">
-        <path stroke-linecap="round" stroke-linejoin="round" d="M11 16l-4-4m0 0l4-4m-4 4h14m-5 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h7a3 3 0 013 3v1"/>
-      </svg>
-      <span>Connexion</span>
-    </a>
+  </main>
 
-    <!-- Chauffeur -->
-    <a href="driver-auth.html" class="ln-bottom-nav-item ln-bottom-nav-driver">
-      <span class="ln-driver-fab">
-        <span class="ln-driver-fab-ring"></span>
-        <svg xmlns="http://www.w3.org/2000/svg" class="ln-driver-fab-svg" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8">
-          <path stroke-linecap="round" stroke-linejoin="round" d="M8 7h8M6 11h12M5 15h2l1 4h8l1-4h2M3 11l1-4h16l1 4"/>
-        </svg>
-        <span class="ln-driver-fab-label">Chauffeur</span>
-      </span>
-    </a>
+  <footer>
+    <div class="wrap">
+      <span>© PicknRide · Pointe-Noire</span>
+      <a href="conditions.html">Conditions d'utilisation</a>
+    </div>
+  </footer>
 
-  </nav>
+  <div class="sticky-cta">
+    <a class="btn" href="login.html?m=signup" id="sticky-cta">Commencer</a>
+  </div>
 
   <!-- ══════════════════════════════════════════
        PWA INSTALL POPUP — Android
@@ -150,6 +364,6 @@
   </div>
 
   <script src="js/pwa-install.js"></script>
-
+  <script type="module" src="js/landing.js"></script>
 </body>
 </html>
