@@ -1,7 +1,6 @@
 {
   "version": 2,
   "name": "pnr-taxi",
-  "public": true,
   "outputDirectory": "pnrtaxi-frontend",
   "headers": [
     {
