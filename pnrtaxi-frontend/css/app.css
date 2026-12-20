@@ -1,0 +1,442 @@
+/* ============================================================
+   app.css — Thème sombre PicknRide (passager + chauffeur)
+   Chargé APRÈS style.css (dont on garde les fenêtres paiement / notation)
+   ============================================================ */
+
+:root {
+  --pr-bg:        #121417;
+  --pr-surface:   #1c1f24;
+  --pr-surface-2: #262a31;
+  --pr-surface-3: #31363f;
+  --pr-line:      #2e333b;
+  --pr-text:      #f4f5f7;
+  --pr-muted:     #9aa1ab;
+  --pr-brand:     #1A9BC5;
+  --pr-brand-2:   #1584a8;
+  --pr-brand-soft:rgba(26, 155, 197, 0.16);
+  --pr-ok:        #22c55e;
+  --pr-warn:      #f59e0b;
+  --pr-danger:    #ef4444;
+  --pr-radius:    18px;
+  --pr-safe-b:    env(safe-area-inset-bottom, 0px);
+  --pr-safe-t:    env(safe-area-inset-top, 0px);
+}
+
+html, body.pr-app {
+  height: 100%;
+  margin: 0;
+  background: var(--pr-bg);
+  color: var(--pr-text);
+  font-family: 'Inter', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  -webkit-tap-highlight-color: transparent;
+  overflow: hidden;
+}
+
+body.pr-app button { font-family: inherit; }
+.pr-hidden { display: none !important; }
+
+/* ── Carte ─────────────────────────────────────────────────── */
+.pr-map {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  background: #1b1e22;
+}
+/* Fond de carte assombri (tuiles OpenStreetMap standard inversées) */
+.pr-map .leaflet-tile-pane {
+  filter: invert(1) hue-rotate(180deg) brightness(0.9) contrast(0.92) saturate(0.6);
+}
+.pr-map .leaflet-control-attribution {
+  background: rgba(18, 20, 23, 0.7);
+  color: var(--pr-muted);
+  font-size: 10px;
+}
+.pr-map .leaflet-control-attribution a { color: var(--pr-muted); }
+.pr-map .leaflet-control-zoom { display: none; }
+
+/* Épingle centrale (choix d'un point sur la carte) */
+.pr-center-pin {
+  position: fixed;
+  left: 50%;
+  top: 38%;
+  transform: translate(-50%, -100%);
+  z-index: 5;
+  pointer-events: none;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+.pr-center-pin__head {
+  width: 34px; height: 34px;
+  border-radius: 50%;
+  background: var(--pr-brand);
+  border: 4px solid #fff;
+  box-shadow: 0 6px 18px rgba(0,0,0,.45);
+}
+.pr-center-pin__stem { width: 3px; height: 18px; background: #fff; border-radius: 2px; }
+
+/* Marqueurs */
+.pr-marker-me {
+  width: 18px; height: 18px; border-radius: 50%;
+  background: var(--pr-brand); border: 3px solid #fff;
+  box-shadow: 0 0 0 8px var(--pr-brand-soft);
+}
+.pr-marker-dest {
+  width: 16px; height: 16px; border-radius: 4px;
+  background: #fff; border: 4px solid var(--pr-text);
+  box-shadow: 0 3px 10px rgba(0,0,0,.5);
+}
+.pr-marker-vehicle {
+  width: 34px; height: 34px; border-radius: 50%;
+  background: var(--pr-surface); border: 2px solid var(--pr-brand);
+  display: flex; align-items: center; justify-content: center;
+  font-size: 18px; box-shadow: 0 4px 12px rgba(0,0,0,.5);
+}
+
+/* ── Boutons ronds flottants ───────────────────────────────── */
+.pr-fab {
+  position: fixed;
+  z-index: 10;
+  width: 52px; height: 52px;
+  border-radius: 50%;
+  border: none;
+  background: var(--pr-surface);
+  color: var(--pr-text);
+  display: flex; align-items: center; justify-content: center;
+  box-shadow: 0 6px 20px rgba(0,0,0,.45);
+  cursor: pointer;
+}
+.pr-fab svg { width: 24px; height: 24px; }
+.pr-fab--menu   { top: calc(16px + var(--pr-safe-t)); left: 16px; }
+.pr-fab--locate { right: 16px; }
+
+/* Pastille d'état en haut (chauffeur) */
+.pr-status-pill {
+  position: fixed;
+  z-index: 10;
+  top: calc(18px + var(--pr-safe-t));
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex; align-items: center; gap: 10px;
+  padding: 12px 20px;
+  border-radius: 999px;
+  border: none;
+  font-size: 15px; font-weight: 700;
+  color: var(--pr-text);
+  background: var(--pr-surface);
+  box-shadow: 0 6px 20px rgba(0,0,0,.45);
+  cursor: pointer;
+}
+.pr-status-pill__dot { width: 10px; height: 10px; border-radius: 50%; background: var(--pr-muted); }
+.pr-status-pill.is-on { background: var(--pr-brand); }
+.pr-status-pill.is-on .pr-status-pill__dot { background: #fff; box-shadow: 0 0 0 4px rgba(255,255,255,.25); }
+
+/* ── Panneau du bas ────────────────────────────────────────── */
+.pr-sheet {
+  position: fixed;
+  left: 0; right: 0; bottom: 0;
+  z-index: 20;
+  max-height: 86vh;
+  overflow-y: auto;
+  background: var(--pr-bg);
+  border-radius: 26px 26px 0 0;
+  padding: 10px 16px calc(18px + var(--pr-safe-b));
+  box-shadow: 0 -10px 30px rgba(0,0,0,.45);
+  transition: transform .25s ease;
+}
+.pr-sheet--full { top: 0; max-height: none; border-radius: 0; padding-top: calc(16px + var(--pr-safe-t)); }
+.pr-sheet__grip {
+  width: 44px; height: 5px; border-radius: 3px;
+  background: var(--pr-surface-3);
+  margin: 0 auto 14px;
+}
+.pr-sheet h2 { font-size: 22px; font-weight: 800; margin: 4px 0 14px; letter-spacing: -0.01em; }
+.pr-sheet h3 { font-size: 15px; font-weight: 700; color: var(--pr-muted); margin: 18px 0 8px; }
+
+.pr-card {
+  background: var(--pr-surface);
+  border-radius: var(--pr-radius);
+  padding: 16px;
+  margin-bottom: 12px;
+}
+
+/* Grand champ « Où et pour combien ? » */
+.pr-search {
+  display: flex; align-items: center; gap: 14px;
+  width: 100%;
+  padding: 18px 18px;
+  border-radius: var(--pr-radius);
+  border: none;
+  background: var(--pr-surface-2);
+  color: var(--pr-text);
+  font-size: 20px; font-weight: 700;
+  text-align: left;
+  cursor: pointer;
+}
+.pr-search svg { width: 26px; height: 26px; flex-shrink: 0; }
+
+/* Liste (adresses récentes, résultats de recherche, menu) */
+.pr-list { list-style: none; margin: 4px 0 0; padding: 0; }
+.pr-list__item {
+  display: flex; align-items: center; gap: 14px;
+  padding: 14px 4px;
+  border-bottom: 1px solid var(--pr-line);
+  cursor: pointer;
+}
+.pr-list__item:last-child { border-bottom: none; }
+.pr-list__icon {
+  width: 38px; height: 38px; border-radius: 50%;
+  background: var(--pr-surface-2);
+  display: flex; align-items: center; justify-content: center;
+  flex-shrink: 0; color: var(--pr-muted);
+}
+.pr-list__icon svg { width: 20px; height: 20px; }
+.pr-list__title { font-size: 16px; font-weight: 600; }
+.pr-list__sub   { font-size: 13px; color: var(--pr-muted); margin-top: 2px; }
+.pr-list__empty { color: var(--pr-muted); font-size: 14px; padding: 14px 4px; }
+
+/* Onglets Voiture / Moto */
+.pr-tabs { display: flex; gap: 10px; margin-bottom: 14px; }
+.pr-tab {
+  flex: 1;
+  display: flex; align-items: center; justify-content: center; gap: 8px;
+  padding: 12px;
+  border-radius: 14px;
+  border: 2px solid transparent;
+  background: var(--pr-surface);
+  color: var(--pr-text);
+  font-size: 15px; font-weight: 700;
+  cursor: pointer;
+}
+.pr-tab span { font-size: 20px; }
+.pr-tab.is-active { border-color: var(--pr-brand); background: var(--pr-brand-soft); }
+
+/* Champs */
+.pr-field {
+  display: flex; align-items: center; gap: 12px;
+  background: var(--pr-surface);
+  border-radius: 14px;
+  padding: 4px 14px;
+  margin-bottom: 10px;
+}
+.pr-field__dot { width: 12px; height: 12px; border-radius: 50%; background: var(--pr-brand); flex-shrink: 0; }
+.pr-field__dot--dest { border-radius: 3px; background: #fff; }
+.pr-field input, .pr-field textarea {
+  flex: 1;
+  min-width: 0;
+  border: none;
+  outline: none;
+  background: transparent;
+  color: var(--pr-text);
+  font-size: 16px;
+  padding: 14px 0;
+  font-family: inherit;
+}
+.pr-field input::placeholder, .pr-field textarea::placeholder { color: var(--pr-muted); }
+.pr-field__btn {
+  border: none; background: none; color: var(--pr-brand);
+  font-size: 14px; font-weight: 700; cursor: pointer; white-space: nowrap;
+}
+
+/* Prix */
+.pr-price {
+  display: flex; align-items: center; justify-content: space-between; gap: 10px;
+  background: var(--pr-surface);
+  border-radius: var(--pr-radius);
+  padding: 12px;
+}
+.pr-price__step {
+  width: 52px; height: 52px; border-radius: 14px; border: none;
+  background: var(--pr-surface-2); color: var(--pr-text);
+  font-size: 18px; font-weight: 800; cursor: pointer;
+}
+.pr-price__value { flex: 1; text-align: center; }
+.pr-price__value input {
+  width: 100%;
+  text-align: center;
+  border: none; outline: none; background: transparent;
+  color: var(--pr-text);
+  font-size: 32px; font-weight: 800;
+  font-family: inherit;
+}
+.pr-price__unit { font-size: 13px; color: var(--pr-muted); }
+.pr-hint { font-size: 13px; color: var(--pr-muted); margin: 8px 4px 0; }
+.pr-hint strong { color: var(--pr-text); }
+.pr-error { font-size: 14px; color: var(--pr-danger); margin: 10px 4px 0; min-height: 1em; }
+
+/* Boutons */
+.pr-btn {
+  display: flex; align-items: center; justify-content: center; gap: 8px;
+  width: 100%;
+  padding: 17px;
+  border-radius: 16px;
+  border: none;
+  font-size: 17px; font-weight: 800;
+  cursor: pointer;
+  background: var(--pr-brand);
+  color: #fff;
+  margin-top: 12px;
+}
+.pr-btn:active { background: var(--pr-brand-2); }
+.pr-btn:disabled { opacity: .45; cursor: default; }
+.pr-btn--ghost  { background: var(--pr-surface-2); color: var(--pr-text); }
+.pr-btn--danger { background: transparent; color: var(--pr-danger); }
+.pr-btn--light  { background: #fff; color: #111; }
+.pr-btn-row { display: flex; gap: 10px; }
+.pr-btn-row .pr-btn { margin-top: 10px; }
+
+.pr-chip {
+  flex: 1;
+  padding: 12px 6px;
+  border-radius: 12px;
+  border: none;
+  background: var(--pr-surface-2);
+  color: var(--pr-text);
+  font-size: 15px; font-weight: 700;
+  cursor: pointer;
+}
+.pr-chip:active { background: var(--pr-surface-3); }
+.pr-chips { display: flex; gap: 8px; margin-top: 10px; }
+
+/* Recherche en cours */
+.pr-searching { text-align: center; padding: 6px 0 4px; }
+.pr-searching__title { font-size: 19px; font-weight: 800; }
+.pr-searching__sub { font-size: 14px; color: var(--pr-muted); margin-top: 4px; }
+.pr-progress { height: 4px; border-radius: 2px; background: var(--pr-surface-2); overflow: hidden; margin: 14px 0 4px; }
+.pr-progress__bar { height: 100%; width: 40%; background: var(--pr-brand); border-radius: 2px; animation: pr-slide 1.4s ease-in-out infinite; }
+@keyframes pr-slide { 0% { transform: translateX(-100%); } 100% { transform: translateX(260%); } }
+
+/* Carte d'une personne (offre chauffeur, demande passager, course) */
+.pr-person { display: flex; align-items: center; gap: 12px; }
+.pr-avatar {
+  width: 52px; height: 52px; border-radius: 50%;
+  background: var(--pr-surface-3);
+  display: flex; align-items: center; justify-content: center;
+  font-size: 20px; font-weight: 800; color: var(--pr-text);
+  overflow: hidden; flex-shrink: 0;
+}
+.pr-avatar img { width: 100%; height: 100%; object-fit: cover; }
+.pr-person__main { flex: 1; min-width: 0; }
+.pr-person__name { font-size: 16px; font-weight: 700; }
+.pr-person__meta { font-size: 13px; color: var(--pr-muted); margin-top: 2px; }
+.pr-person__price { text-align: right; }
+.pr-person__price strong { display: block; font-size: 22px; font-weight: 800; }
+.pr-person__price span { font-size: 12px; color: var(--pr-muted); }
+.pr-star { color: #f5b301; }
+
+.pr-route { margin: 14px 0 4px; }
+.pr-route__row { display: flex; gap: 10px; align-items: flex-start; padding: 4px 0; font-size: 14px; }
+.pr-route__row .pr-field__dot { margin-top: 4px; }
+.pr-route__row small { display: block; color: var(--pr-muted); font-size: 12px; }
+
+.pr-badge {
+  display: inline-block;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: var(--pr-brand-soft);
+  color: var(--pr-brand);
+  font-size: 12px; font-weight: 700;
+}
+.pr-badge--warn { background: rgba(245,158,11,.15); color: var(--pr-warn); }
+.pr-badge--ok   { background: rgba(34,197,94,.15);  color: var(--pr-ok); }
+
+.pr-timer { height: 3px; border-radius: 2px; background: var(--pr-surface-2); margin-top: 12px; overflow: hidden; }
+.pr-timer__bar { height: 100%; background: var(--pr-brand); transition: width 1s linear; }
+
+.pr-offer-enter { animation: pr-pop .25s ease; }
+@keyframes pr-pop { from { transform: translateY(12px); opacity: 0; } to { transform: none; opacity: 1; } }
+
+/* Étapes de la course */
+.pr-steps { display: flex; gap: 6px; margin: 12px 0 4px; }
+.pr-steps span { flex: 1; height: 4px; border-radius: 2px; background: var(--pr-surface-3); }
+.pr-steps span.is-done { background: var(--pr-brand); }
+
+/* ── Menu latéral ──────────────────────────────────────────── */
+.pr-drawer-backdrop {
+  position: fixed; inset: 0; z-index: 40;
+  background: rgba(0,0,0,.55);
+  opacity: 0; pointer-events: none;
+  transition: opacity .2s;
+}
+.pr-drawer-backdrop.is-open { opacity: 1; pointer-events: auto; }
+.pr-drawer {
+  position: fixed; top: 0; bottom: 0; left: 0; z-index: 41;
+  width: min(84vw, 340px);
+  background: var(--pr-surface);
+  transform: translateX(-102%);
+  transition: transform .25s ease;
+  display: flex; flex-direction: column;
+  padding: calc(22px + var(--pr-safe-t)) 0 calc(18px + var(--pr-safe-b));
+}
+.pr-drawer.is-open { transform: none; }
+.pr-drawer__profile {
+  display: flex; align-items: center; gap: 14px;
+  padding: 0 20px 20px;
+  border-bottom: 1px solid var(--pr-line);
+  cursor: pointer;
+}
+.pr-drawer__profile .pr-avatar { width: 60px; height: 60px; }
+.pr-drawer__name { font-size: 19px; font-weight: 800; }
+.pr-drawer__rating { font-size: 14px; color: var(--pr-muted); margin-top: 4px; }
+.pr-drawer__nav { flex: 1; overflow-y: auto; padding: 8px 0; }
+.pr-drawer__item {
+  display: flex; align-items: center; gap: 16px;
+  width: 100%;
+  padding: 15px 22px;
+  border: none; background: none;
+  color: var(--pr-text);
+  font-size: 17px; font-weight: 600;
+  text-align: left; cursor: pointer;
+}
+.pr-drawer__item svg { width: 24px; height: 24px; color: var(--pr-muted); flex-shrink: 0; }
+.pr-drawer__item.is-active { background: var(--pr-surface-2); }
+.pr-drawer__item small { display: block; font-size: 12px; color: var(--pr-muted); font-weight: 500; }
+.pr-drawer__footer { padding: 12px 18px 0; border-top: 1px solid var(--pr-line); }
+.pr-drawer__footer .pr-btn { margin-top: 8px; }
+
+/* ── Écrans plein écran (historique, profil) ───────────────── */
+.pr-screen {
+  position: fixed; inset: 0; z-index: 30;
+  background: var(--pr-bg);
+  overflow-y: auto;
+  padding: calc(16px + var(--pr-safe-t)) 16px calc(24px + var(--pr-safe-b));
+}
+.pr-screen__head { display: flex; align-items: center; gap: 10px; margin-bottom: 18px; }
+.pr-screen__head h2 { margin: 0; font-size: 22px; font-weight: 800; }
+.pr-icon-btn {
+  width: 44px; height: 44px; border-radius: 50%; border: none;
+  background: var(--pr-surface); color: var(--pr-text);
+  display: flex; align-items: center; justify-content: center; cursor: pointer;
+}
+.pr-icon-btn svg { width: 22px; height: 22px; }
+
+/* ── Petit message en bas ──────────────────────────────────── */
+.pr-toast {
+  position: fixed;
+  left: 50%; bottom: calc(24px + var(--pr-safe-b));
+  transform: translate(-50%, 30px);
+  z-index: 60;
+  max-width: 90vw;
+  padding: 13px 18px;
+  border-radius: 14px;
+  background: #fff; color: #111;
+  font-size: 15px; font-weight: 600;
+  box-shadow: 0 8px 30px rgba(0,0,0,.45);
+  opacity: 0; pointer-events: none;
+  transition: opacity .25s, transform .25s;
+}
+.pr-toast.is-visible { opacity: 1; transform: translate(-50%, 0); }
+
+/* Chargement plein écran */
+.pr-loader {
+  position: fixed; inset: 0; z-index: 100;
+  background: var(--pr-bg);
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 16px;
+}
+.pr-loader img { width: 84px; height: 84px; border-radius: 22px; }
+.pr-spinner {
+  width: 28px; height: 28px; border-radius: 50%;
+  border: 3px solid var(--pr-surface-3); border-top-color: var(--pr-brand);
+  animation: pr-spin .8s linear infinite;
+}
+@keyframes pr-spin { to { transform: rotate(360deg); } }

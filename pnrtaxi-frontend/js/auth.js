@@ -102,6 +102,17 @@ async function ensurePassengerProfile() {
   return data;
 }
 
+// Session passager pour les pages de l'application (sans écran de connexion) :
+// renvoie le profil, ou null si personne n'est connecté.
+export async function loadPassengerSession() {
+  const { data } = await supabase.auth.getSession();
+  if (!data?.session) return null;
+  const profile = await ensurePassengerProfile();
+  if (!profile) return null;
+  await markAdminIfNeeded();
+  return saveSession(profile);
+}
+
 async function registerPassenger(prenom, nom, quartier, ville) {
   const { error } = await supabase.rpc('register_passenger', {
     p_prenom:   prenom,
