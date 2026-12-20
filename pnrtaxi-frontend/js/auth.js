@@ -267,7 +267,7 @@ export async function initAuth(onComplete) {
     } catch {
       showAuthError('phone-error', 'Erreur de connexion. Réessayez.');
     } finally {
-      setLoading(btnSend, false, 'Continuer');
+      setLoading(btnSend, false, 'Suivant');
     }
   });
 

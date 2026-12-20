@@ -440,3 +440,14 @@ body.pr-app button { font-family: inherit; }
   animation: pr-spin .8s linear infinite;
 }
 @keyframes pr-spin { to { transform: rotate(360deg); } }
+
+/* Quartier + repère */
+.pr-label { font-size: 13px; font-weight: 700; color: var(--pr-muted); text-transform: uppercase; letter-spacing: .04em; margin: 14px 4px 6px; }
+.pr-field select {
+  flex: 1; min-width: 0; border: none; outline: none; background: transparent;
+  color: var(--pr-text); font-size: 16px; font-weight: 600; padding: 14px 0; font-family: inherit;
+  -webkit-appearance: none; appearance: none;
+}
+.pr-field select option, .pr-field select optgroup { background: var(--pr-surface); color: var(--pr-text); }
+.pr-field select:invalid, .pr-field select.is-empty { color: var(--pr-muted); font-weight: 400; }
+.pr-field--sub { margin-left: 24px; }

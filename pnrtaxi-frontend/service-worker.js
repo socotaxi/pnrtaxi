@@ -4,7 +4,7 @@
 //              Network Only pour les données Supabase
 // ============================================================
 
-const CACHE_NAME   = 'taxi-pnr-v7';
+const CACHE_NAME   = 'taxi-pnr-v8';
 // Seuls les assets locaux sont pré-cachés.
 // Les ressources CDN (Leaflet, Supabase, Fonts) sont mises en cache
 // automatiquement à leur premier accès (Cache First strategy ci-dessous).
@@ -19,6 +19,9 @@ const CACHE_URLS   = [
   '/js/auth.js',
   '/js/ui.js',
   '/js/geo.js',
+  '/js/quartiers.js',
+  '/login.html',
+  '/js/login-init.js',
   '/js/rides-api.js',
   '/js/ratings.js',
   '/js/payment.js',

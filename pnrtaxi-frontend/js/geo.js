@@ -78,13 +78,14 @@ export function etaMinutes(km) {
   return Math.max(1, Math.round(km / 22 * 60));
 }
 
-// Adresses récentes (sur l'appareil uniquement)
-const RECENT_KEY = 'pnr_recent_places';
+// Destinations récentes : quartier + repère (sur l'appareil uniquement)
+const RECENT_KEY = 'pnr_recent_places_v2';
 export function getRecentPlaces() {
   try { return JSON.parse(localStorage.getItem(RECENT_KEY) || '[]'); } catch { return []; }
 }
 export function addRecentPlace(place) {
-  const list = getRecentPlaces().filter(p => p.title !== place.title);
-  list.unshift({ lat: place.lat, lng: place.lng, title: place.title, subtitle: place.subtitle || '' });
+  const same = p => p.quartier === place.quartier && (p.repere || '') === (place.repere || '');
+  const list = getRecentPlaces().filter(p => !same(p));
+  list.unshift({ lat: place.lat, lng: place.lng, quartier: place.quartier, repere: place.repere || '', pinned: !!place.pinned });
   localStorage.setItem(RECENT_KEY, JSON.stringify(list.slice(0, 6)));
 }

@@ -60,18 +60,26 @@
       <h2 id="form-title">Où et pour combien ?</h2>
     </div>
 
+    <div class="pr-label">Départ</div>
     <div class="pr-field">
       <span class="pr-field__dot"></span>
-      <input id="pickup-input" type="text" readonly placeholder="Point de départ" />
+      <select id="pickup-quartier" aria-label="Quartier de départ"></select>
       <button class="pr-field__btn" id="btn-pickup-map">Carte</button>
     </div>
-    <div class="pr-field">
-      <span class="pr-field__dot pr-field__dot--dest"></span>
-      <input id="dest-input" type="text" autocomplete="off" placeholder="Destination (quartier, rue, lieu…)" />
-      <button class="pr-field__btn" id="btn-dest-map">Carte</button>
+    <div class="pr-field pr-field--sub">
+      <input id="pickup-repere" type="text" maxlength="80" autocomplete="off" placeholder="Où vous attendez ? (ex. devant la pharmacie)" />
     </div>
 
-    <ul class="pr-list" id="search-results"></ul>
+    <div class="pr-label">Destination</div>
+    <div class="pr-field">
+      <span class="pr-field__dot pr-field__dot--dest"></span>
+      <select id="dest-quartier" aria-label="Quartier d'arrivée"></select>
+      <button class="pr-field__btn" id="btn-dest-map">Carte</button>
+    </div>
+    <div class="pr-field pr-field--sub">
+      <input id="dest-repere" type="text" maxlength="80" autocomplete="off" placeholder="Repère (ex. derrière le marché, église…)" />
+    </div>
+    <p class="pr-hint" id="dest-hint">Choisissez le quartier, puis un repère connu. « Carte » permet de placer le point exact (facultatif).</p>
 
     <div id="price-block" class="pr-hidden">
       <h3>Votre prix</h3>

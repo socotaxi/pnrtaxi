@@ -8,9 +8,10 @@ import { supabase } from './supabase-config.js';
 import { loadPassengerSession, clearSession } from './auth.js';
 import { showRatingModal } from './ratings.js';
 import {
-  PNR_CENTER, searchPlaces, reverseGeocode, getPosition, roadKm, distanceKm, etaMinutes,
+  PNR_CENTER, getPosition, roadKm, distanceKm, etaMinutes,
   getRecentPlaces, addRecentPlace,
 } from './geo.js';
+import { findQuartier, nearestQuartier, quartierOptionsHtml } from './quartiers.js';
 import {
   suggestPrice, createRideRequest, raisePrice, acceptOffer, expireRequest,
   getMyActiveRide, getRide, getOffers, getHistory, advanceRide, watch, readableError,
@@ -27,8 +28,8 @@ let meMarker = null, destMarker = null, driverMarker = null, routeLine = null;
 const nearbyMarkers = new Map();
 
 let vehicleType = 'car';
-let pickup = null;             // { lat, lng, label }
-let dest   = null;             // { lat, lng, label }
+let pickup = null;             // { lat, lng, quartier, auto, pinned }
+let dest   = null;             // { lat, lng, quartier, pinned }
 let minPrice = 0;
 let ride = null;               // course active
 let pickTarget = null;         // 'pickup' | 'dest'
@@ -112,11 +113,10 @@ async function locateMe(center) {
     else meMarker.setLatLng([pos.lat, pos.lng]);
     if (center) map.setView([pos.lat, pos.lng], 16);
     if (!pickup || pickup.auto) {
-      pickup = { lat: pos.lat, lng: pos.lng, label: 'Ma position', auto: true };
-      $('pickup-input').value = pickup.label;
-      reverseGeocode(pos.lat, pos.lng).then(label => {
-        if (pickup?.auto) { pickup.label = label; $('pickup-input').value = label; }
-      });
+      const q = nearestQuartier(pos.lat, pos.lng);
+      pickup = { lat: pos.lat, lng: pos.lng, quartier: q.name, auto: true, pinned: true };
+      setSelect('pickup-quartier', q.name);
+      if (dest) { refreshPrice(false); }
     }
   } catch {
     if (center) toast('Activez la localisation pour définir votre point de départ.');
@@ -157,38 +157,54 @@ function initHome() {
 }
 
 function renderRecent() {
-  const list = getRecentPlaces();
+  const list = getRecentPlaces().filter(p => p.quartier);
   $('recent-list').innerHTML = list.slice(0, 3).map((p, i) => `
     <li class="pr-list__item" data-recent="${i}">
       <span class="pr-list__icon">${ICONS.clock}</span>
-      <div><div class="pr-list__title">${escapeHtml(p.title)}</div>
-      ${p.subtitle ? `<div class="pr-list__sub">${escapeHtml(p.subtitle)}</div>` : ''}</div>
+      <div><div class="pr-list__title">${escapeHtml(p.quartier)}</div>
+      ${p.repere ? `<div class="pr-list__sub">${escapeHtml(p.repere)}</div>` : ''}</div>
     </li>`).join('');
   $('recent-list').querySelectorAll('[data-recent]').forEach(li => {
     li.addEventListener('click', () => {
       const p = list[Number(li.dataset.recent)];
       openForm();
-      setDest({ lat: p.lat, lng: p.lng, label: p.title, title: p.title, subtitle: p.subtitle });
+      $('dest-repere').value = p.repere || '';
+      setDest({ lat: p.lat, lng: p.lng, quartier: p.quartier, pinned: !!p.pinned });
     });
   });
 }
 
-// ── Formulaire : destination + prix ──────────────────────────
-let searchAbort = null, searchTimer = null;
+// Libellé envoyé aux chauffeurs : « Quartier — repère »
+const placeLabel = (quartier, repere) => [quartier, repere.trim()].filter(Boolean).join(' — ');
 
+function setSelect(id, value) {
+  $(id).value = value || '';
+  $(id).classList.toggle('is-empty', !value);
+}
+
+// ── Formulaire : quartier + repère, puis prix ────────────────
 function initForm() {
+  $('pickup-quartier').innerHTML = quartierOptionsHtml('Quartier de départ');
+  $('dest-quartier').innerHTML = quartierOptionsHtml('Quartier d\'arrivée');
+  setSelect('pickup-quartier', '');
+  setSelect('dest-quartier', '');
+
   $('btn-form-back').addEventListener('click', () => { showView('home'); clearDestPreview(); });
   $('btn-pickup-map').addEventListener('click', () => startPick('pickup'));
   $('btn-dest-map').addEventListener('click', () => startPick('dest'));
 
-  $('dest-input').addEventListener('input', () => {
-    clearTimeout(searchTimer);
-    const q = $('dest-input').value;
-    if (q.trim().length < 2) { $('search-results').innerHTML = ''; return; }
-    searchTimer = setTimeout(() => runSearch(q), 450);
+  $('pickup-quartier').addEventListener('change', async () => {
+    const q = findQuartier($('pickup-quartier').value);
+    setSelect('pickup-quartier', q?.name);
+    if (!q) { pickup = null; validatePrice(); return; }
+    pickup = { lat: q.lat, lng: q.lng, quartier: q.name, auto: false, pinned: false };
+    if (dest) { await refreshPrice(true); drawRoutePreview(); }
   });
-  $('dest-input').addEventListener('focus', () => {
-    if (dest) { $('dest-input').select(); }
+  $('dest-quartier').addEventListener('change', async () => {
+    const q = findQuartier($('dest-quartier').value);
+    if (!q) { dest = null; setSelect('dest-quartier', ''); $('price-block').classList.add('pr-hidden'); clearDestPreview(); return; }
+    await setDest({ lat: q.lat, lng: q.lng, quartier: q.name, pinned: false });
+    $('dest-repere').focus();
   });
 
   $('btn-price-minus').addEventListener('click', () => stepPrice(-100));
@@ -201,51 +217,23 @@ function openForm() {
   $('form-title').textContent = `${VEHICLE_EMOJI[vehicleType]} Où et pour combien ?`;
   $('form-error').textContent = '';
   showView('form');
-  if (!dest) setTimeout(() => $('dest-input').focus(), 250);
-}
-
-async function runSearch(q) {
-  searchAbort?.abort();
-  searchAbort = new AbortController();
-  const near = pickup || PNR_CENTER;
-  try {
-    const results = await searchPlaces(q, near, searchAbort.signal);
-    $('search-results').innerHTML = results.length ? results.map((r, i) => `
-      <li class="pr-list__item" data-result="${i}">
-        <span class="pr-list__icon">${ICONS.pin}</span>
-        <div><div class="pr-list__title">${escapeHtml(r.title)}</div>
-        <div class="pr-list__sub">${escapeHtml([r.subtitle, formatKm(distanceKm(near, r))].filter(Boolean).join(' · '))}</div></div>
-      </li>`).join('')
-      : `<li class="pr-list__empty">Aucun résultat. Essayez « Carte » pour placer le point vous-même.</li>`;
-    $('search-results').querySelectorAll('[data-result]').forEach(li => {
-      li.addEventListener('click', () => {
-        const r = results[Number(li.dataset.result)];
-        setDest({ ...r, label: r.subtitle ? `${r.title}, ${r.subtitle}` : r.title });
-      });
-    });
-  } catch (err) {
-    if (err.name !== 'AbortError') $('search-results').innerHTML = `<li class="pr-list__empty">Recherche indisponible. Utilisez « Carte ».</li>`;
-  }
 }
 
 async function setDest(place) {
-  dest = { lat: place.lat, lng: place.lng, label: place.label || place.title };
-  $('dest-input').value = dest.label;
-  $('search-results').innerHTML = '';
-  $('dest-input').blur();
-  addRecentPlace({ lat: dest.lat, lng: dest.lng, title: place.title || dest.label, subtitle: place.subtitle || '' });
-  renderRecent();
+  dest = { lat: place.lat, lng: place.lng, quartier: place.quartier, pinned: !!place.pinned };
+  setSelect('dest-quartier', dest.quartier);
   await refreshPrice(true);
   drawRoutePreview();
 }
 
 async function refreshPrice(resetValue) {
-  if (!pickup || !dest) { $('price-block').classList.add('pr-hidden'); return; }
-  const km = roadKm(pickup, dest);
+  if (!pickup || !dest) { $('price-block').classList.add('pr-hidden'); validatePrice(); return; }
+  const km = Math.max(0.5, roadKm(pickup, dest));
   const { price, min } = await suggestPrice(vehicleType, km);
   minPrice = min;
   if (resetValue || !$('price-input').value) $('price-input').value = price;
-  $('price-hint').innerHTML = `≈ ${formatKm(km)} · ${etaMinutes(km)} min · Prix conseillé : <strong>${formatPrice(price)}</strong>`;
+  const approx = pickup.pinned && dest.pinned ? '' : ' (estimation par quartier)';
+  $('price-hint').innerHTML = `≈ ${formatKm(km)} · ${etaMinutes(km)} min${approx} · Prix conseillé : <strong>${formatPrice(price)}</strong>`;
   $('price-block').classList.remove('pr-hidden');
   validatePrice();
 }
@@ -259,7 +247,7 @@ function stepPrice(delta) {
 function validatePrice() {
   const v = parseInt($('price-input').value, 10) || 0;
   const ok = v >= minPrice;
-  $('form-error').textContent = ok ? '' : `Le prix minimum est de ${formatPrice(minPrice)}.`;
+  $('form-error').textContent = ok || !dest ? '' : `Le prix minimum est de ${formatPrice(minPrice)}.`;
   $('btn-find').disabled = !ok || !pickup || !dest;
   return ok;
 }
@@ -284,13 +272,18 @@ async function submitRequest() {
   const btn = $('btn-find');
   btn.disabled = true;
   btn.textContent = 'Envoi…';
+  const pickupRepere = $('pickup-repere').value;
+  const destRepere = $('dest-repere').value;
   try {
     const created = await createRideRequest({
       vehicleType,
-      pickup, dest,
+      pickup: { lat: pickup.lat, lng: pickup.lng, label: placeLabel(pickup.quartier, pickupRepere) },
+      dest:   { lat: dest.lat,   lng: dest.lng,   label: placeLabel(dest.quartier, destRepere) },
       price: parseInt($('price-input').value, 10),
       comment: $('comment-input').value.trim(),
     });
+    addRecentPlace({ lat: dest.lat, lng: dest.lng, quartier: dest.quartier, repere: destRepere.trim(), pinned: dest.pinned });
+    renderRecent();
     setRide(created);
   } catch (err) {
     $('form-error').textContent = readableError(err);
@@ -300,44 +293,37 @@ async function submitRequest() {
   }
 }
 
-// ── Choix d'un point sur la carte ────────────────────────────
-let pickTimer = null;
-
+// ── Choix facultatif du point exact sur la carte ─────────────
 function initPick() {
-  $('btn-pick-cancel').addEventListener('click', () => { showView('form'); });
+  $('btn-pick-cancel').addEventListener('click', () => { showView('form'); drawRoutePreview(); });
   $('btn-pick-ok').addEventListener('click', async () => {
     const c = map.getCenter();
-    const label = $('pick-label').textContent;
+    const q = nearestQuartier(c.lat, c.lng);
+    showView('form');
     if (pickTarget === 'pickup') {
-      pickup = { lat: c.lat, lng: c.lng, label, auto: false };
-      $('pickup-input').value = label;
-      showView('form');
-      if (dest) { await refreshPrice(true); drawRoutePreview(); }
+      pickup = { lat: c.lat, lng: c.lng, quartier: q.name, auto: false, pinned: true };
+      setSelect('pickup-quartier', q.name);
+      if (dest) { await refreshPrice(true); drawRoutePreview(); } else validatePrice();
     } else {
-      showView('form');
-      await setDest({ lat: c.lat, lng: c.lng, label, title: label });
+      await setDest({ lat: c.lat, lng: c.lng, quartier: q.name, pinned: true });
     }
   });
-  map.on('moveend', () => {
+  map.on('move', () => {
     if ($('center-pin').classList.contains('pr-hidden')) return;
-    clearTimeout(pickTimer);
-    $('pick-label').textContent = '…';
-    pickTimer = setTimeout(async () => {
-      const c = map.getCenter();
-      $('pick-label').textContent = await reverseGeocode(c.lat, c.lng);
-    }, 500);
+    const c = map.getCenter();
+    $('pick-label').textContent = `Quartier : ${nearestQuartier(c.lat, c.lng).name}`;
   });
 }
 
 function startPick(target) {
   pickTarget = target;
-  $('pick-title').textContent = target === 'pickup' ? 'Point de départ' : 'Destination';
+  $('pick-title').textContent = target === 'pickup' ? 'Point de départ exact' : 'Point d\'arrivée exact';
   $('pick-dot').className = 'pr-field__dot' + (target === 'dest' ? ' pr-field__dot--dest' : '');
   clearDestPreview();
   const start = target === 'pickup' ? pickup : dest;
   if (start) map.setView([start.lat, start.lng], 17);
   showView('pick');
-  map.fire('moveend');
+  map.fire('move');
 }
 
 // ── Recherche de chauffeurs et offres ────────────────────────
@@ -548,7 +534,8 @@ function endRide(keepRating) {
   if (driverMarker) { map.removeLayer(driverMarker); driverMarker = null; }
   clearDestPreview();
   dest = null;
-  $('dest-input').value = '';
+  setSelect('dest-quartier', '');
+  $('dest-repere').value = '';
   $('comment-input').value = '';
   $('price-input').value = '';
   $('price-block').classList.add('pr-hidden');
